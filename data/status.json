@@ -1,0 +1,20 @@
+{
+  "phase": "Runtime: backup and restore guards",
+  "state": "waiting-on-review",
+  "updated_at": "2026-12-06T00:35:28+02:00",
+  "commit": "6eedd00",
+  "branch": "fix/backup-restore-guards",
+  "workers": [
+    {
+      "name": "Amira",
+      "role": "builds and pushes",
+      "now": "Round two of the backup and restore guards is pushed; both CI jobs are green."
+    },
+    {
+      "name": "Codex",
+      "role": "reviews each commit",
+      "now": "Reviewing the newest commit on the branch."
+    }
+  ],
+  "blocker": null
+}
