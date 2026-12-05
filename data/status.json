@@ -1,20 +1,20 @@
 {
   "phase": "Runtime: backup and restore guards",
-  "state": "changes-requested",
-  "updated_at": "2026-12-06T00:40:39+02:00",
-  "commit": "c96533d",
+  "state": "waiting-on-review",
+  "updated_at": "2026-12-06T00:49:53+02:00",
+  "commit": "e466d21",
   "branch": "fix/backup-restore-guards",
   "workers": [
     {
       "name": "Amira",
       "role": "builds and pushes",
-      "now": "Nothing new pushed since 8807a25; waiting to start on the requested changes."
+      "now": "All three requested change sets are pushed; both test suites pass locally."
     },
     {
       "name": "Codex",
       "role": "reviews each commit",
-      "now": "Requested changes on three commits; the verdicts are in the review log."
+      "now": "Reviewing the newest commit; verdicts go to the top of the review log."
     }
   ],
-  "blocker": "Codex asked for changes on the hook installer and on the backup guards."
+  "blocker": null
 }
