@@ -1757,6 +1757,7 @@ function heroCard(state) {
   }
   const t = roadmap.totals || {};
   const total = roadmap.total || 0;
+  const partial = !!(limitOf(state, 'issues_history') || limitOf(state, 'pulls_history') || limitOf(state, 'context'));
   const deliveredPct = total ? (t.delivered / total) * 100 : 0;
   const flightPct = total ? (t.in_flight / total) * 100 : 0;
 
@@ -1764,7 +1765,9 @@ function heroCard(state) {
     h('div', { class: 'hero-top' },
       h('div', null,
         h('div', { class: 'hero-label', text: 'Command Center build progress' }),
-        h('div', { class: 'hero-pct' }, String(roadmap.pct ?? 0), h('span', { text: '%' })),
+        partial
+          ? h('div', { class: 'hero-pct', text: '—' })
+          : h('div', { class: 'hero-pct' }, String(roadmap.pct ?? 0), h('span', { text: '%' })),
         h('div', { class: 'hero-scope', text: 'Batches of this tool and the platform shell. Not the academy launch.' })
       ),
       h('div', { class: 'hero-counts' },
@@ -1778,7 +1781,9 @@ function heroCard(state) {
       h('div', { class: 'bar-fill is-flight', style: `width:${flightPct}%` })
     ),
     h('div', { class: 'small muted' },
-      `${t.delivered ?? 0} of ${total} build batches known from the repo are delivered.`
+      partial
+        ? `${t.delivered ?? 0} of ${total} build batches visible to this token are delivered. The percentage is hidden until issues and pull requests can be read.`
+        : `${t.delivered ?? 0} of ${total} build batches known from the repo are delivered.`
     ),
     heroLimits(state),
     h('details', { class: 'method', style: 'margin-top:10px' },
