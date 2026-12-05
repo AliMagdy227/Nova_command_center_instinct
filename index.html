@@ -471,6 +471,11 @@ input:focus, textarea:focus, select:focus { outline: 2px solid rgba(88,166,255,0
 .gloss { margin: 6px 0 0; font-size: 11.5px; color: var(--dim); line-height: 1.55; }
 .gate .quote { margin-top: 8px; }
 
+/* Two builds, two numbers. */
+.split { display: grid; gap: 16px; grid-template-columns: 1fr; }
+.split-item { border-top: 1px solid var(--line-soft); padding-top: 12px; }
+@media (min-width: 620px) { .split { grid-template-columns: 1fr 1fr; } }
+
 </style>
 </head>
 <body>
@@ -609,7 +614,7 @@ function collectIds(text, into) {
   return into;
 }
 
-function computeRoadmap({ contextMarkdown = '', issues = [], pulls = [] } = {}) {
+function computeRoadmap({ contextMarkdown = '', issues = [], pulls = [], branches = [] } = {}) {
   const known = new Map();
 
   // 1. Every batch and milestone the context document names.
@@ -649,17 +654,33 @@ function computeRoadmap({ contextMarkdown = '', issues = [], pulls = [] } = {}) 
     }
   }
 
+  // 2b. A branch that carries a batch id counts as a batch, even with no issue or
+  // pull request yet (p3-b01-runtime, p3-b02-migrations). Without this the roadmap
+  // silently leaves out work that exists in the repository.
+  const BRANCH_BATCH = /(?:^|[/_-])p(\d)-b(\d{2})(?:[-_]|$)/i;
+  for (const name of branches) {
+    const m = BRANCH_BATCH.exec(String(name || ''));
+    if (!m) continue;
+    const id = `P${m[1]}-B${m[2]}`;
+    const target = collectIds(id, known).get(id);
+    target.branches = target.branches || [];
+    target.branches.push(name);
+  }
+
   // 3. Status per batch, from evidence only.
   const batches = [];
   for (const entry of known.values()) {
     const issuesForBatch = entry.issues || [];
     const pullsForBatch = entry.pulls || [];
-    const hasEvidence = issuesForBatch.length > 0 || pullsForBatch.length > 0;
+    const branchesForBatch = entry.branches || [];
+    const hasEvidence = issuesForBatch.length > 0 || pullsForBatch.length > 0 || branchesForBatch.length > 0;
     const openIssue = issuesForBatch.some((i) => i.state === 'open');
     const openPull = pullsForBatch.some((p) => p.state === 'open');
     let status;
     if (!hasEvidence) status = 'planned';
     else if (openIssue || openPull) status = 'in_flight';
+    // A branch with no issue and no pull request is work in progress, not a delivery.
+    else if (!issuesForBatch.length && !pullsForBatch.length && branchesForBatch.length) status = 'in_flight';
     else if (issuesForBatch.length && issuesForBatch.every((i) => i.state === 'closed')) status = 'delivered';
     else status = 'delivered';
 
@@ -717,6 +738,65 @@ function computeRoadmap({ contextMarkdown = '', issues = [], pulls = [] } = {}) 
 
 function statusRank(status) {
   return STATUS_ORDER[status] ?? 9;
+}
+
+// ---------------------------------------------------------------- build state
+// Two numbers, not one: the command center tool and the academy platform are
+// separate builds, and one percentage hides that.
+
+const BRANCH_RE = /p(\d)-b(\d{2})/i;
+
+function computeBuildState({ roadmap, branchNames = [] } = {}) {
+  const branches = new Map();
+  for (const name of branchNames) {
+    const m = BRANCH_RE.exec(String(name || ''));
+    if (m) branches.set(`P${m[1]}-B${m[2]}`, name);
+  }
+  const batches = (roadmap && roadmap.batches) || [];
+  const merged = [];
+  const onBranches = [];
+  const noCode = [];
+  for (const batch of batches) {
+    const branch = branches.get(batch.id) || null;
+    if (batch.status === 'delivered') merged.push(batch);
+    else if (branch) onBranches.push({ ...batch, branch });
+    else noCode.push(batch);
+  }
+  return {
+    merged,
+    onBranches,
+    noCode,
+    total: batches.length,
+    method: 'Merged = the batch has a merged pull request into main. On branches = no merged pull request, but a branch name carries the batch id. No code = named in the context document with neither.'
+  };
+}
+
+// Areas of the academy platform. Each one is checked against the repository file
+// list, so the page reports what exists instead of what was planned.
+const ACADEMY_AREAS = [
+  { key: 'public', label: 'Public website', draft: true, match: (p) => p.startsWith('public/') },
+  { key: 'owner', label: 'Owner academy operations', match: (p) => /(^|\/)(academy|students?|groups?|schedul|enrol)/i.test(p) },
+  { key: 'teacher', label: 'Teacher workspace', match: (p) => /teacher/i.test(p) },
+  { key: 'student', label: 'Student dashboard', match: (p) => /student/i.test(p) },
+  { key: 'assessment', label: 'Assessment and results', match: (p) => /assess|placement|cefr/i.test(p) },
+  { key: 'commerce', label: 'Commerce and payments', match: (p) => /payment|booking|checkout|invoice|stripe|paymob/i.test(p) },
+  { key: 'finance', label: 'Finance and teacher dues', match: (p) => /finance|ledger|payout|dues/i.test(p) }
+];
+
+function computeAcademyAreas(paths = []) {
+  const list = (paths || []).filter((p) => p && !p.startsWith('docs/screenshots'));
+  const areas = ACADEMY_AREAS.map((area) => {
+    const hits = list.filter((p) => area.match(p));
+    const state = !hits.length ? 'no-code' : area.draft ? 'draft' : 'built';
+    return { key: area.key, label: area.label, state, hits: hits.slice(0, 3), count: hits.length };
+  });
+  const built = areas.filter((a) => a.state === 'built').length;
+  return {
+    areas,
+    built,
+    total: areas.length,
+    method: 'Each area is checked against the repository file list. Built means at least one file path belongs to that area. Draft means a page exists but it is not live. No code means no file in the repo belongs to it.'
+  };
 }
 
 
@@ -1159,8 +1239,18 @@ async function loadDirect(token) {
   const issuesAll = (issuesAllRaw || []).filter((i) => !i.pull_request).map(normalizeIssue);
   const pullsAll = (pullsAllRaw || []).map(normalizePull);
 
-  const roadmap = computeRoadmap({ contextMarkdown: contextMd, issues: issuesAll, pulls: pullsAll });
+  // The file list is what tells a built area from a planned one.
+  let treePaths = [];
+  try {
+    const tree = await gh(`${base}/git/trees/main?recursive=1`, { token, cache: false });
+    treePaths = ((tree.data && tree.data.tree) || []).filter((n) => n.type === 'blob').map((n) => n.path);
+  } catch { treePaths = []; }
+
+  const branchNames = (branchesRaw || []).map((b) => b.name);
+  const roadmap = computeRoadmap({ contextMarkdown: contextMd, issues: issuesAll, pulls: pullsAll, branches: branchNames });
   const academy = computeAcademy(roadmap);
+  const build = computeBuildState({ roadmap, branchNames });
+  const areas = computeAcademyAreas(treePaths);
 
   // Job feed from the separate private status repo. A missing repo is a normal, reported state.
   let jobs = { source: 'none', updated_at: null, jobs: [] };
@@ -1189,7 +1279,8 @@ async function loadDirect(token) {
       generated_at: new Date().toISOString(),
       context_loaded: !!contextMd,
       repo_unreadable: repoUnreadable,
-      read_limits: readLimits
+      read_limits: readLimits,
+      tree_loaded: treePaths.length > 0
     },
     repo: normalizeRepo(repoRaw),
     last_commit: normalizeCommit(commitRaw && commitRaw[0]),
@@ -1199,6 +1290,8 @@ async function loadDirect(token) {
     pulls: { open: pullsOpen.length, items: pullsOpen },
     roadmap,
     academy,
+    build,
+    areas,
     recent: [...issuesAll, ...pullsAll]
       .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
       .slice(0, 12),
@@ -1740,56 +1833,70 @@ function heroLimits(state) {
 }
 
 function heroCard(state) {
-  const roadmap = state.roadmap;
   const card = $('hero');
   clear(card);
-  if (!roadmap) {
-    card.append(h('p', { class: 'empty', text: 'No roadmap data.' }));
-    return;
-  }
   const noRepo = repoUnreadable(state);
-  if (noRepo && !roadmap.total) {
+  if (noRepo) {
     card.append(
-      h('div', { class: 'hero-label', text: 'Command Center build progress' }),
-      h('p', { class: 'empty', text: `Not computed. The repo could not be read (${noRepo.message}), so there is no batch evidence to count. Missing data, not 0%.` })
+      h('div', { class: 'hero-label', text: 'Build state' }),
+      h('p', { class: 'empty', text: `Not computed. The repo could not be read (${noRepo.message}), so there is no file or pull request evidence to count. Missing data, not 0.` })
     );
     return;
   }
-  const t = roadmap.totals || {};
-  const total = roadmap.total || 0;
-  const partial = !!(limitOf(state, 'issues_history') || limitOf(state, 'pulls_history') || limitOf(state, 'context'));
-  const deliveredPct = total ? (t.delivered / total) * 100 : 0;
-  const flightPct = total ? (t.in_flight / total) * 100 : 0;
+  const build = state.build;
+  const areas = state.areas;
+  if (!build || !areas) {
+    card.append(h('p', { class: 'empty', text: 'No build data yet.' }));
+    return;
+  }
 
+  const merged = build.merged.length;
+  const onBranches = build.onBranches.length;
+  const noCode = build.noCode.length;
+  const built = areas.built;
+  const draft = areas.areas.filter((a) => a.state === 'draft').length;
+  const missing = areas.areas.filter((a) => a.state === 'no-code').length;
   const limitsNote = heroLimits(state);
+
+  const areaList = h('div', { class: 'gates' });
+  for (const area of areas.areas) {
+    const tone = area.state === 'built' ? 'live' : area.state === 'draft' ? 'warn' : '';
+    const label = area.state === 'built' ? 'Built' : area.state === 'draft' ? 'Draft' : 'No code';
+    areaList.append(
+      h('div', { class: 'gate' },
+        h('div', { class: 'gate-top' },
+          h('span', { class: `dot dot-${tone}` }),
+          h('span', { class: 'gate-title', text: area.label }),
+          h('span', { class: `gate-state gate-${area.state === 'built' ? 'partial' : 'not-started'}`, text: label })
+        )
+      )
+    );
+  }
+
   card.append(
-    h('div', { class: 'hero-top' },
-      h('div', null,
-        h('div', { class: 'hero-label', text: 'Command Center build progress' }),
-        partial
-          ? h('div', { class: 'hero-pct', text: '—' })
-          : h('div', { class: 'hero-pct' }, String(roadmap.pct ?? 0), h('span', { text: '%' })),
-        h('div', { class: 'hero-scope', text: 'Batches of this tool and the platform shell. Not the academy launch.' })
+    h('div', { class: 'card-head' },
+      h('h2', { text: 'Build state' }),
+      h('span', { class: 'hint', text: 'counted from the repository' })
+    ),
+    h('div', { class: 'split' },
+      h('div', { class: 'split-item' },
+        h('div', { class: 'hero-label', text: 'Command center: batches merged' }),
+        h('div', { class: 'hero-pct' }, String(merged), h('span', { text: ` / ${build.total}` })),
+        h('div', { class: 'hero-scope', text: `${onBranches} written on branches that are not merged, ${noCode} with no code at all.` })
       ),
-      h('div', { class: 'hero-counts' },
-        h('div', null, h('b', { text: String(t.delivered ?? 0) }), 'delivered'),
-        h('div', null, h('b', { text: String(t.in_flight ?? 0) }), 'in flight'),
-        h('div', null, h('b', { text: String(t.planned ?? 0) }), 'planned')
+      h('div', { class: 'split-item' },
+        h('div', { class: 'hero-label', text: 'Academy platform: areas built' }),
+        h('div', { class: 'hero-pct' }, String(built), h('span', { text: ` / ${areas.total}` })),
+        h('div', { class: 'hero-scope', text: `${draft} draft, ${missing} with no code. This is the academy itself, not the tool that runs it.` })
       )
     ),
-    h('div', { class: 'bar' },
-      h('div', { class: 'bar-fill', style: `width:${deliveredPct}%` }),
-      h('div', { class: 'bar-fill is-flight', style: `width:${flightPct}%` })
-    ),
-    h('div', { class: 'small muted' },
-      partial
-        ? `${t.delivered ?? 0} of ${total} build batches visible to this token are delivered. The percentage is hidden until issues and pull requests can be read.`
-        : `${t.delivered ?? 0} of ${total} build batches known from the repo are delivered.`
-    ),
     ...(limitsNote ? [limitsNote] : []),
-    h('details', { class: 'method', style: 'margin-top:10px' },
-      h('summary', { text: 'How this number is computed' }),
-      h('p', { style: 'margin:8px 0 0', text: roadmap.method })
+    h('div', { class: 'kv-label', style: 'margin:16px 0 4px', text: 'Academy platform areas' }),
+    areaList,
+    h('details', { class: 'method', style: 'margin-top:12px' },
+      h('summary', { text: 'How these two numbers are computed' }),
+      h('p', { style: 'margin:8px 0 0', text: build.method }),
+      h('p', { style: 'margin:6px 0 0', text: areas.method })
     )
   );
 }
