@@ -1119,6 +1119,12 @@ async function loadDirect(token) {
   };
 
   const repoRaw = take(0, 'Repository');
+  // A token that cannot read the repo is not an empty repo: say so, so no panel reads as zero.
+  const repoUnreadable = repoRaw ? null : {
+    repo: `${owner}/${name}`,
+    status: results[0].status === 'rejected' ? (results[0].reason.status || null) : null,
+    message: results[0].status === 'rejected' ? String(results[0].reason.message || 'unavailable') : 'unavailable'
+  };
   if (!repoRaw && results[0].status === 'rejected' && results[0].reason.status === 401) {
     throw new HttpError(401, 'Token rejected by GitHub. Check it has not expired and can read this repository.', '');
   }
@@ -1164,7 +1170,8 @@ async function loadDirect(token) {
       source_label: 'Live · GitHub API',
       repo: `${owner}/${name}`,
       generated_at: new Date().toISOString(),
-      context_loaded: !!contextMd
+      context_loaded: !!contextMd,
+      repo_unreadable: repoUnreadable
     },
     repo: normalizeRepo(repoRaw),
     last_commit: normalizeCommit(commitRaw && commitRaw[0]),
@@ -1511,6 +1518,19 @@ function renderHeader(snap) {
     chip.textContent = 'connecting';
     return;
   }
+  const blockedRepo = repoUnreadable(snap.state);
+  if (blockedRepo) {
+    node.hidden = false;
+    node.classList.add('is-bad');
+    node.append(
+      h('strong', { text: `This token cannot read ${blockedRepo.repo}. ` }),
+      h('span', { text: `GitHub answered ${blockedRepo.message}. Repo health, build progress and open work are missing below, not zero. The plan panels still come from the bundled context document.` }),
+      h('div', { style: 'margin-top:8px' }, h('button', {
+        class: 'btn', type: 'button', text: 'Update token', onclick: openTokenModal
+      }))
+    );
+    return;
+  }
   if (snap.status === 'needs-token') {
     chip.classList.add('chip-muted');
     chip.textContent = 'not connected';
@@ -1538,6 +1558,10 @@ function renderHeader(snap) {
 
 // ---------------------------------------------------------------- banner
 
+function repoUnreadable(state) {
+  return (state && state.meta && state.meta.repo_unreadable) || null;
+}
+
 function renderBanner(snap) {
   const node = $('banner');
   clear(node);
@@ -1553,6 +1577,19 @@ function renderBanner(snap) {
     node.append(
       h('strong', { text: 'GitHub rejected the saved token. ' }),
       h('span', { text: snap.error || '' }),
+      h('div', { style: 'margin-top:8px' }, h('button', {
+        class: 'btn', type: 'button', text: 'Update token', onclick: openTokenModal
+      }))
+    );
+    return;
+  }
+  const blockedRepo = repoUnreadable(snap.state);
+  if (blockedRepo) {
+    node.hidden = false;
+    node.classList.add('is-bad');
+    node.append(
+      h('strong', { text: `This token cannot read ${blockedRepo.repo}. ` }),
+      h('span', { text: `GitHub answered ${blockedRepo.message}. Repo health, build progress and open work are missing below, not zero. The plan panels still come from the bundled context document.` }),
       h('div', { style: 'margin-top:8px' }, h('button', {
         class: 'btn', type: 'button', text: 'Update token', onclick: openTokenModal
       }))
@@ -1682,6 +1719,14 @@ function heroCard(state) {
     card.append(h('p', { class: 'empty', text: 'No roadmap data.' }));
     return;
   }
+  const noRepo = repoUnreadable(state);
+  if (noRepo && !roadmap.total) {
+    card.append(
+      h('div', { class: 'hero-label', text: 'Command Center build progress' }),
+      h('p', { class: 'empty', text: `Not computed. The repo could not be read (${noRepo.message}), so there is no batch evidence to count. Missing data, not 0%.` })
+    );
+    return;
+  }
   const t = roadmap.totals || {};
   const total = roadmap.total || 0;
   const deliveredPct = total ? (t.delivered / total) * 100 : 0;
@@ -1717,6 +1762,17 @@ function heroCard(state) {
 function healthCard(state) {
   const card = $('health');
   clear(card);
+  const noAccess = repoUnreadable(state);
+  if (noAccess) {
+    card.append(
+      h('div', { class: 'card-head' },
+        h('h2', { text: 'Repo health' }),
+        h('span', { class: 'chip chip-bad', text: 'no access' })
+      ),
+      h('p', { class: 'empty', text: `GitHub answered ${noAccess.message} for ${noAccess.repo} with the token on this device. Branch, CI, issue and PR counts are not measured here, not zero.` })
+    );
+    return;
+  }
   const repo = state.repo || {};
   const ci = state.ci || { status: 'unknown', runs: [] };
   const commit = state.last_commit;
@@ -1816,6 +1872,14 @@ function healthCard(state) {
 function queueCard(state) {
   const card = $('queue');
   clear(card);
+  const noQueue = repoUnreadable(state);
+  if (noQueue) {
+    card.append(
+      h('div', { class: 'card-head' }, h('h2', { text: "What's blocked / what's next" })),
+      h('p', { class: 'empty', text: `Not listed. It is built from open issues and pull requests, and the repo could not be read (${noQueue.message}).` })
+    );
+    return;
+  }
   const blocked = [];
   const next = [];
   const defaultBranch = (state.repo && state.repo.default_branch) || 'main';
