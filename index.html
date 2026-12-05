@@ -1147,7 +1147,14 @@ async function loadDirect(token) {
       const text = await ghFile(jobsOwner, jobsName, 'data/jobs.json', token, undefined);
       jobs = normalizeJobs(JSON.parse(text), `${jobsOwner}/${jobsName}`);
     } catch (error) {
-      jobs = { source: 'none', updated_at: null, jobs: [], error: error.status === 404 ? `Status repo ${jobsOwner}/${jobsName} not found or not readable by this token` : error.message };
+      jobs = {
+        source: `${jobsOwner}/${jobsName}`,
+        updated_at: null,
+        jobs: [],
+        error: error.status === 404
+          ? `The agent status repo ${jobsOwner}/${jobsName} is not readable with this token. Add that repo to the token's repository access with Contents: Read, or create it if it does not exist yet.`
+          : `Could not read ${jobsOwner}/${jobsName}: ${error.message}`
+      };
     }
   }
 
@@ -1970,26 +1977,42 @@ function jobsCard(state) {
   const card = $('jobs');
   clear(card);
   const jobs = state.jobs || { jobs: [], source: 'none' };
+  const rawSource = jobs.source && jobs.source !== 'none' ? jobs.source : '';
+  const repoLabel = /^[^\s/]+\/[^\s/]+$/.test(rawSource) ? rawSource : getJobsRepo();
+  const canPost = !!(state.meta && state.meta.mode !== 'static');
+
   card.append(
     h('div', { class: 'card-head' },
       h('h2', { text: 'Agent jobs' }),
-      h('span', { class: 'hint', text: jobs.updated_at ? fmtRel(jobs.updated_at) : (jobs.source || 'no feed') })
+      h('span', { class: 'hint', text: jobs.updated_at ? fmtRel(jobs.updated_at) : repoLabel })
     )
   );
+
   if (!jobs.jobs.length) {
-    card.append(h('div', { class: 'empty', text: jobs.error || 'No jobs reported yet. Any runner can post to the status repo (see README).' }));
+    const reason = jobs.error
+      ? jobs.error
+      : canPost
+        ? `No jobs yet. ${repoLabel} has no data/jobs.json, or nobody has posted to it.`
+        : 'No jobs recorded in this build.';
+    card.append(h('div', { class: 'empty', text: reason }));
+    if (canPost) {
+      card.append(h('p', { class: 'tiny muted', style: 'margin:8px 0 0', text: `Any runner or agent posts a line with: node tools/report.mjs log --id <job> --line "<text>" --remote ${repoLabel} --token $GH_TOKEN` }));
+    }
     return;
   }
+
   for (const job of jobs.jobs.slice(0, 12)) {
     const tone = job.status === 'running' ? 'live' : job.status === 'done' ? 'ok' : job.status === 'failed' ? 'bad' : 'warn';
+    const stateClass = job.status === 'running' ? 'status-in_flight' : job.status === 'done' ? 'status-delivered' : 'status-planned';
     const box = h('div', { class: 'job' },
       h('div', { class: 'job-top' },
         h('span', { class: `dot dot-${tone}` }),
         h('span', { class: 'job-title', text: job.title }),
-        h('span', { class: `status ${job.status === 'running' ? 'status-in_flight' : job.status === 'done' ? 'status-delivered' : 'status-planned'}`, text: job.status })
+        h('span', { class: `status ${stateClass}`, text: job.status })
       ),
       h('div', { class: 'job-meta' },
         h('span', { text: job.agent }),
+        job.branch ? h('span', { class: 'mono', text: job.branch }) : null,
         h('span', { text: `updated ${fmtRel(job.updated_at)}` }),
         job.url ? h('a', { href: job.url, target: '_blank', rel: 'noreferrer', text: 'open' }) : null
       )
