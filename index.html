@@ -1761,6 +1761,7 @@ function heroCard(state) {
   const deliveredPct = total ? (t.delivered / total) * 100 : 0;
   const flightPct = total ? (t.in_flight / total) * 100 : 0;
 
+  const limitsNote = heroLimits(state);
   card.append(
     h('div', { class: 'hero-top' },
       h('div', null,
@@ -1785,7 +1786,7 @@ function heroCard(state) {
         ? `${t.delivered ?? 0} of ${total} build batches visible to this token are delivered. The percentage is hidden until issues and pull requests can be read.`
         : `${t.delivered ?? 0} of ${total} build batches known from the repo are delivered.`
     ),
-    heroLimits(state),
+    ...(limitsNote ? [limitsNote] : []),
     h('details', { class: 'method', style: 'margin-top:10px' },
       h('summary', { text: 'How this number is computed' }),
       h('p', { style: 'margin:8px 0 0', text: roadmap.method })
