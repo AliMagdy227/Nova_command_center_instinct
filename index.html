@@ -1,0 +1,2293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0b0f14" />
+<title>NOVA Command Center</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f6feb'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='18' font-weight='700' fill='white' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E" />
+<style>
+:root {
+  --bg: #0b0f14;
+  --bg-soft: #0f151d;
+  --panel: #121a24;
+  --panel-2: #16202b;
+  --line: #223040;
+  --line-soft: #1a2532;
+  --txt: #e8eef6;
+  --dim: #93a2b4;
+  --dim-2: #6c7c8f;
+  --accent: #58a6ff;
+  --ok: #3fb950;
+  --warn: #d29922;
+  --bad: #f85149;
+  --radius: 14px;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: radial-gradient(1200px 600px at 50% -200px, #16212e 0%, var(--bg) 55%);
+  color: var(--txt);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  min-height: 100vh;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---------------------------------------------------------------- top bar */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(11, 15, 20, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line-soft);
+  padding: calc(10px + env(safe-area-inset-top)) 14px 0;
+}
+
+.topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+.mark {
+  width: 30px; height: 30px;
+  border-radius: 9px;
+  display: grid; place-items: center;
+  background: linear-gradient(160deg, #1f6feb, #0d3f8f);
+  color: #fff; font-weight: 700; font-size: 15px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12);
+  flex: none;
+}
+
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.brand-text strong { font-size: 15px; letter-spacing: 0.08em; }
+.brand-sub { font-size: 11px; color: var(--dim); letter-spacing: 0.04em; text-transform: uppercase; }
+
+.topbar-actions { display: flex; gap: 6px; flex: none; }
+
+.icon-btn {
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--txt);
+  font-size: 15px;
+  cursor: pointer;
+  display: grid; place-items: center;
+}
+.icon-btn:active { transform: scale(0.96); }
+.icon-btn.is-busy { color: var(--accent); animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.meta-row { margin-top: 8px; gap: 8px; }
+.repo-link {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.chip-muted { background: #1b2532; color: var(--dim); border-color: var(--line); }
+.chip-live { background: rgba(63,185,80,0.12); color: var(--ok); border-color: rgba(63,185,80,0.35); }
+.chip-build { background: rgba(88,166,255,0.12); color: var(--accent); border-color: rgba(88,166,255,0.35); }
+.chip-warn { background: rgba(210,153,34,0.12); color: var(--warn); border-color: rgba(210,153,34,0.35); }
+.chip-bad { background: rgba(248,81,73,0.12); color: var(--bad); border-color: rgba(248,81,73,0.35); }
+.chip-ok { background: rgba(63,185,80,0.12); color: var(--ok); border-color: rgba(63,185,80,0.3); }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+
+.tab {
+  padding: 9px 12px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.tab:hover { color: var(--txt); text-decoration: none; }
+.tab.is-active { color: var(--txt); border-bottom-color: var(--accent); }
+
+/* ---------------------------------------------------------------- layout */
+
+.wrap {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+}
+
+.card {
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.card-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 10px;
+}
+.card-head h2 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 700;
+}
+.card-head .hint { font-size: 11px; color: var(--dim-2); }
+
+.muted { color: var(--dim); }
+.small { font-size: 12px; }
+.mono { font-family: var(--mono); }
+.tiny { font-size: 11px; }
+.nowrap { white-space: nowrap; }
+
+.banner {
+  border: 1px solid rgba(210,153,34,0.35);
+  background: rgba(210,153,34,0.08);
+  color: #f0d9a8;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  margin-bottom: 12px;
+}
+.banner.is-bad { border-color: rgba(248,81,73,0.4); background: rgba(248,81,73,0.08); color: #ffbdb8; }
+
+/* ---------------------------------------------------------------- hero */
+
+.hero { padding: 16px; }
+.hero-top { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.hero-pct { font-size: 44px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; }
+.hero-pct span { font-size: 18px; color: var(--dim); font-weight: 600; margin-left: 2px; }
+.hero-label { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; }
+.hero-counts { display: flex; gap: 20px; text-align: left; flex-wrap: wrap; justify-content: flex-start; }
+.hero-counts div { font-size: 11px; color: var(--dim); }
+.hero-counts b { display: block; font-size: 15px; color: var(--txt); font-family: var(--mono); }
+
+.bar { height: 8px; border-radius: 999px; background: #1b2431; overflow: hidden; margin: 14px 0 10px; display: flex; }
+.bar-fill { background: linear-gradient(90deg, #2f81f7, #58a6ff); height: 100%; }
+.bar-fill.is-flight { background: linear-gradient(90deg, #b8860b, var(--warn)); }
+.bar-fill.is-planned { background: #33414f; }
+
+.method { font-size: 11.5px; color: var(--dim-2); line-height: 1.5; }
+.method summary { cursor: pointer; color: var(--dim); }
+
+/* ---------------------------------------------------------------- health */
+
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kv-item {
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  padding: 10px;
+  min-width: 0;
+}
+.kv-label { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim-2); margin-bottom: 5px; }
+.kv-value { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.kv-value.mono { font-family: var(--mono); font-size: 12.5px; }
+.kv-sub { font-size: 11px; color: var(--dim); margin-top: 3px; overflow-wrap: anywhere; }
+
+.commit {
+  margin-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 11px;
+}
+.commit-msg { font-size: 13.5px; font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
+.commit-meta { font-size: 11.5px; color: var(--dim); font-family: var(--mono); overflow-wrap: anywhere; }
+
+.branch-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.branch {
+  font-family: var(--mono); font-size: 10.5px;
+  padding: 2px 7px; border-radius: 6px;
+  background: #1b2532; border: 1px solid var(--line); color: var(--dim);
+}
+.branch.is-default { color: var(--accent); border-color: rgba(88,166,255,0.35); }
+
+/* ---------------------------------------------------------------- queue */
+
+.queue-block + .queue-block { margin-top: 12px; border-top: 1px solid var(--line-soft); padding-top: 11px; }
+.queue-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--dim-2); margin-bottom: 7px; }
+.queue-item { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; }
+.queue-item .dot { margin-top: 5px; }
+.queue-item .text { font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.queue-item .why { font-size: 11px; color: var(--dim); }
+.empty { font-size: 12.5px; color: var(--dim-2); font-style: italic; }
+
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dim-2); }
+.dot-ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(63,185,80,0.15); }
+.dot-warn { background: var(--warn); box-shadow: 0 0 0 3px rgba(210,153,34,0.15); }
+.dot-bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(248,81,73,0.15); }
+.dot-live { background: var(--accent); box-shadow: 0 0 0 3px rgba(88,166,255,0.18); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+
+/* ---------------------------------------------------------------- roadmap */
+
+.phase { margin-bottom: 12px; }
+.phase-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.phase-id { font-family: var(--mono); font-size: 12px; color: var(--accent); font-weight: 700; }
+.phase-note { font-size: 11.5px; color: var(--dim); margin: 2px 0 9px; line-height: 1.5; }
+
+.batch {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  background: rgba(255,255,255,0.015);
+  margin-bottom: 6px;
+}
+.batch-id { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.batch-title { font-size: 12.5px; margin-top: 1px; overflow-wrap: anywhere; }
+.batch-evidence { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; }
+.batch-evidence a { color: var(--dim); }
+.batch-evidence a:hover { color: var(--accent); }
+.ms { font-family: var(--mono); font-size: 10.5px; color: var(--dim-2); }
+
+.status {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 999px; align-self: start; white-space: nowrap;
+}
+.status-delivered { background: rgba(63,185,80,0.12); color: var(--ok); }
+.status-in_flight { background: rgba(210,153,34,0.14); color: var(--warn); }
+.status-planned { background: #1b2532; color: var(--dim); }
+
+/* ---------------------------------------------------------------- activity */
+
+.job {
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: rgba(255,255,255,0.015);
+}
+.job-top { display: flex; align-items: center; gap: 8px; }
+.job-title { font-size: 13px; font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.job-meta { font-size: 11px; color: var(--dim); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+.job-line { font-family: var(--mono); font-size: 11.5px; color: #b9c6d6; margin-top: 7px; background: #0c131b; border: 1px solid var(--line-soft); border-radius: 8px; padding: 7px 8px; overflow-wrap: anywhere; }
+.job-log { margin: 7px 0 0; padding: 0; list-style: none; }
+.job-log li { font-family: var(--mono); font-size: 11px; color: var(--dim); padding: 2px 0; overflow-wrap: anywhere; }
+.job-log li span { color: var(--dim-2); margin-right: 6px; }
+
+.event { display: flex; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+.event:last-child { border-bottom: 0; }
+.event-time { font-family: var(--mono); font-size: 10.5px; color: var(--dim-2); flex: none; width: 58px; }
+.event-text { font-size: 12.5px; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- forms */
+
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--dim-2); margin-bottom: 5px; }
+input[type="text"], input[type="password"], input[type="number"], textarea, select {
+  width: 100%;
+  background: #0c131b;
+  border: 1px solid var(--line);
+  color: var(--txt);
+  border-radius: 10px;
+  padding: 10px 11px;
+  font-size: 14px;
+  font-family: var(--sans);
+}
+textarea { min-height: 96px; resize: vertical; font-family: var(--mono); font-size: 12.5px; }
+input:focus, textarea:focus, select:focus { outline: 2px solid rgba(88,166,255,0.4); outline-offset: 1px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--txt);
+  padding: 11px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+}
+.btn-primary { background: #1f6feb; border-color: #2f81f7; }
+.btn-primary:active { background: #1a5fd0; }
+.btn-danger { background: #8e1c17; border-color: #b6231c; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-row { display: flex; gap: 8px; }
+
+.seg { display: flex; gap: 6px; }
+.seg button {
+  flex: 1;
+  padding: 9px 6px;
+  font-size: 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #0c131b;
+  color: var(--dim);
+  cursor: pointer;
+}
+.seg button.is-on { border-color: var(--accent); color: var(--txt); background: rgba(88,166,255,0.12); }
+
+/* ---------------------------------------------------------------- sheet */
+
+.sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.sheet[hidden] { display: none; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(3, 6, 10, 0.72); backdrop-filter: blur(3px); }
+.sheet-body {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #101821;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  padding: 14px 14px calc(16px + env(safe-area-inset-bottom));
+  animation: rise 180ms ease-out;
+}
+.sheet-tall { max-height: 92vh; }
+@keyframes rise { from { transform: translateY(16px); opacity: 0.6; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.sheet-head h2 { margin: 0; font-size: 15px; }
+.sheet-content { font-size: 13px; }
+.sheet-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+.payload {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  background: #0a1118;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow-y: auto;
+  color: #c9d6e5;
+}
+.kvline { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 12.5px; }
+.kvline:last-child { border-bottom: 0; }
+.kvline span:first-child { color: var(--dim-2); }
+.kvline span:last-child { text-align: right; overflow-wrap: anywhere; }
+
+.steps { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.65; color: #cfdae7; }
+.steps li { margin-bottom: 4px; }
+.code-inline { font-family: var(--mono); font-size: 11.5px; background: #0a1118; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: #1c2733;
+  border: 1px solid var(--line);
+  color: var(--txt);
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  z-index: 80;
+  max-width: 90vw;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+}
+.toast[hidden] { display: none; }
+
+.foot { text-align: center; font-size: 11px; color: var(--dim-2); padding: 8px 0 4px; }
+
+@media (min-width: 720px) {
+  .wrap { max-width: 860px; padding: 20px; }
+  .kv { grid-template-columns: repeat(3, 1fr); }
+  #tab-overview { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  #tab-overview > .card { margin-bottom: 0; }
+  #tab-overview #hero, #tab-overview #gaps { grid-column: 1 / -1; }
+}
+
+/* ---------------------------------------------------------------- academy launch */
+
+.academy-headline { margin: 0 0 12px; font-size: 13px; color: #cfdae7; line-height: 1.5; }
+.gates { display: flex; flex-direction: column; gap: 2px; }
+.gate { padding: 9px 0; border-top: 1px solid var(--line-soft); }
+.gate-top { display: flex; align-items: center; gap: 8px; }
+.gate-title { font-size: 12.5px; font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gate-state {
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  background: #1b2532; color: var(--dim);
+  flex: none; align-self: flex-start;
+}
+.gate-built-not-live { background: rgba(210,153,34,0.14); color: var(--warn); }
+.gate-in-progress { background: rgba(88,166,255,0.14); color: var(--accent); }
+.gate-partial { background: rgba(210,153,34,0.14); color: var(--warn); }
+.gate-detail { font-size: 11.5px; color: var(--dim); margin: 4px 0 0 16px; line-height: 1.5; }
+.gate .batch-evidence { margin: 5px 0 0 16px; }
+.academy-model { font-size: 11px; color: var(--dim-2); line-height: 1.55; margin: 10px 0 0; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.hero-scope { font-size: 11px; color: var(--dim); margin-top: 6px; max-width: 32ch; line-height: 1.5; }
+
+.academy-source { font-size: 10.5px; color: var(--dim-2); margin: -6px 0 10px; font-family: var(--mono); }
+.academy-decided { margin-bottom: 6px; }
+.academy-decided > summary { font-size: 11px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--dim-2); cursor: pointer; padding: 4px 0; }
+.decision { padding: 8px 0 4px; border-top: 1px solid var(--line-soft); }
+.decision-title { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.quote {
+  margin: 6px 0 0;
+  padding: 7px 9px;
+  border-left: 2px solid rgba(88,166,255,0.5);
+  background: #0c131b;
+  border-radius: 0 8px 8px 0;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: #c8d6e5;
+  text-align: right;
+}
+.gloss { margin: 6px 0 0; font-size: 11.5px; color: var(--dim); line-height: 1.55; }
+.gate .quote { margin-top: 8px; }
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">N</span>
+        <span class="brand-text"><strong>NOVA</strong><span class="brand-sub">Command Center</span></span>
+      </div>
+      <div class="topbar-actions">
+        <button id="refresh" class="icon-btn" type="button" title="Refresh now" aria-label="Refresh now">⟳</button>
+        <button id="settings" class="icon-btn" type="button" title="Token and settings" aria-label="Token and settings">⚙</button>
+      </div>
+    </div>
+    <div class="topbar-row meta-row">
+      <a id="repo-link" class="repo-link" href="#" target="_blank" rel="noreferrer">AliMagdy227/academy-command-center</a>
+      <span id="source-chip" class="chip chip-muted">loading</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <a href="#overview" role="tab" data-tab="overview" class="tab is-active">Overview</a>
+      <a href="#roadmap" role="tab" data-tab="roadmap" class="tab">Roadmap</a>
+      <a href="#activity" role="tab" data-tab="activity" class="tab">Activity</a>
+      <a href="#actions" role="tab" data-tab="actions" class="tab">Actions</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <div id="banner" class="banner" hidden></div>
+
+    <section id="tab-overview" class="tab-panel" role="tabpanel">
+      <div id="academy" class="card academy"></div>
+      <div id="hero" class="card hero"></div>
+      <div id="health" class="card"></div>
+      <div id="queue" class="card"></div>
+      <div id="gaps" class="card" hidden></div>
+    </section>
+
+    <section id="tab-roadmap" class="tab-panel" role="tabpanel" hidden>
+      <div id="roadmap-head" class="card"></div>
+      <div id="roadmap"></div>
+    </section>
+
+    <section id="tab-activity" class="tab-panel" role="tabpanel" hidden>
+      <div id="jobs" class="card"></div>
+      <div id="events" class="card"></div>
+    </section>
+
+    <section id="tab-actions" class="tab-panel" role="tabpanel" hidden>
+      <div id="actions-intro" class="card"></div>
+      <form id="action-form" class="card" autocomplete="off"></form>
+    </section>
+
+    <footer class="foot">
+      <span id="foot-note">Read-only view of the academy repository.</span>
+    </footer>
+  </main>
+
+  <div id="sheet" class="sheet" hidden aria-hidden="true">
+    <div class="sheet-backdrop" data-close="1"></div>
+    <div class="sheet-body" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <h2 id="sheet-title">Review before sending</h2>
+        <button class="icon-btn" type="button" data-close="1" aria-label="Close">✕</button>
+      </div>
+      <div id="sheet-content" class="sheet-content"></div>
+      <div id="sheet-actions" class="sheet-actions"></div>
+    </div>
+  </div>
+
+  <div id="token-modal" class="sheet" hidden aria-hidden="true">
+    <div class="sheet-backdrop"></div>
+    <div class="sheet-body sheet-tall" role="dialog" aria-modal="true" aria-labelledby="token-title">
+      <div class="sheet-head">
+        <h2 id="token-title">Connect GitHub</h2>
+        <button class="icon-btn" type="button" id="token-close" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content" id="token-content"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module">
+// Runtime configuration. This is the only file that changes between hosting shapes.
+//
+// mode: 'auto'   -> direct mode when a token is stored in this browser, server mode when
+//                   apiBase is set, otherwise static mode (reads data/live.json).
+//       'static' -> always read the built JSON files (GitHub Pages / Cloudflare Pages).
+//       'direct' -> always talk to api.github.com with the token in this browser.
+//       'server' -> always talk to apiBase (a small backend with SSE).
+const CONFIG = {
+  repo: { owner: 'AliMagdy227', name: 'academy-command-center' },
+  contextPath: 'NOVA-ACADEMY-CONTEXT.md',
+  dataUrl: './data/live.json',
+  jobsUrl: './data/jobs.json',
+  apiBase: '',
+  pollMs: 60000,
+  mode: 'auto',
+  staleAfterMinutes: 15
+};
+
+
+// Roadmap parsing and progress computation. Pure functions, no DOM, no network.
+// Shared by the page (direct mode) and by any build script.
+
+const ID_RE = /\bP(\d)-B(\d{2})(?:-M(\d{2}))?\b/gi;
+
+// Phase titles are only set where NOVA-ACADEMY-CONTEXT.md actually says something
+// about the phase. Everything else stays "Phase Pn" instead of inventing a name.
+const PHASE_NOTES = {};
+
+const STATUS_ORDER = { in_flight: 0, planned: 1, delivered: 2 };
+
+function batchKey(phase, batch) {
+  return `P${phase}-B${batch}`;
+}
+
+function titleFromIssue(title) {
+  return String(title || '')
+    .replace(/^\s*P\d-B\d{2}(-M\d{2})?\s*[:\-–]\s*/i, '')
+    .replace(/^\s*PR\s*#\d+\s*[-–]\s*/i, '')
+    .trim();
+}
+
+function collectIds(text, into) {
+  const re = new RegExp(ID_RE.source, 'gi');
+  let m;
+  while ((m = re.exec(String(text || ''))) !== null) {
+    const phase = Number(m[1]);
+    const id = batchKey(phase, m[2]);
+    if (!into.has(id)) {
+      into.set(id, { id, phase, batch: m[2], milestones: new Set(), inContext: false });
+    }
+    const entry = into.get(id);
+    if (m[3]) entry.milestones.add(`${id}-M${m[3]}`);
+  }
+  return into;
+}
+
+function computeRoadmap({ contextMarkdown = '', issues = [], pulls = [] } = {}) {
+  const known = new Map();
+
+  // 1. Every batch and milestone the context document names.
+  for (const line of String(contextMarkdown).split('\n')) {
+    const found = collectIds(line, new Map());
+    for (const [id, entry] of found) {
+      const target = collectIds(id, known).get(id);
+      target.inContext = true;
+      for (const ms of entry.milestones) target.milestones.add(ms);
+    }
+  }
+
+  // 2. Evidence from issues and pull requests, including batches the doc does not name.
+  // Titles carry the batch id most of the time. Branch names carry it when the title
+  // does not ("PR #8 - Database Readiness" on branch p1-b08-db-readiness), so both count.
+  const issueText = (issue) => [issue.title, ...(issue.labels || [])].join(' ');
+  const pullText = (pull) => [pull.title, pull.head_ref, pull.base_ref, ...(pull.labels || [])].join(' ');
+
+  for (const issue of issues) {
+    const ids = collectIds(issueText(issue), new Map());
+    for (const [id, entry] of ids) {
+      const target = collectIds(id, known).get(id);
+      for (const ms of entry.milestones) target.milestones.add(ms);
+      target.issues = target.issues || [];
+      target.issues.push(issue);
+      if (!target.title) target.title = titleFromIssue(issue.title);
+    }
+  }
+  for (const pull of pulls) {
+    const ids = collectIds(pullText(pull), new Map());
+    for (const [id, entry] of ids) {
+      const target = collectIds(id, known).get(id);
+      for (const ms of entry.milestones) target.milestones.add(ms);
+      target.pulls = target.pulls || [];
+      target.pulls.push(pull);
+      if (!target.title) target.title = titleFromIssue(pull.title);
+    }
+  }
+
+  // 3. Status per batch, from evidence only.
+  const batches = [];
+  for (const entry of known.values()) {
+    const issuesForBatch = entry.issues || [];
+    const pullsForBatch = entry.pulls || [];
+    const hasEvidence = issuesForBatch.length > 0 || pullsForBatch.length > 0;
+    const openIssue = issuesForBatch.some((i) => i.state === 'open');
+    const openPull = pullsForBatch.some((p) => p.state === 'open');
+    let status;
+    if (!hasEvidence) status = 'planned';
+    else if (openIssue || openPull) status = 'in_flight';
+    else if (issuesForBatch.length && issuesForBatch.every((i) => i.state === 'closed')) status = 'delivered';
+    else status = 'delivered';
+
+    const dates = [...issuesForBatch, ...pullsForBatch].map((x) => x.updated_at || x.created_at).filter(Boolean).sort();
+    batches.push({
+      id: entry.id,
+      phase: entry.phase,
+      title: entry.title || '',
+      status,
+      inContext: entry.inContext,
+      milestones: [...entry.milestones].sort(),
+      evidence: {
+        issues: issuesForBatch.map((i) => ({ number: i.number, title: i.title, state: i.state, url: i.html_url })),
+        pulls: pullsForBatch.map((p) => ({ number: p.number, title: p.title, state: p.state, draft: !!p.draft, head: p.head_ref, base: p.base_ref, url: p.html_url }))
+      },
+      updated_at: dates.length ? dates[dates.length - 1] : null
+    });
+  }
+
+  batches.sort((a, b) => (a.phase - b.phase) || a.id.localeCompare(b.id));
+
+  // 4. Group into phases with per-phase counts.
+  const byPhase = new Map();
+  for (const batch of batches) {
+    if (!byPhase.has(batch.phase)) byPhase.set(batch.phase, []);
+    byPhase.get(batch.phase).push(batch);
+  }
+  const phases = [...byPhase.entries()].sort((a, b) => a[0] - b[0]).map(([phase, list]) => {
+    const counts = { delivered: 0, in_flight: 0, planned: 0 };
+    for (const b of list) counts[b.status] += 1;
+    return {
+      id: `P${phase}`,
+      title: PHASE_NOTES[`P${phase}`] ? `P${phase}` : `Phase P${phase}`,
+      note: PHASE_NOTES[`P${phase}`] || '',
+      batches: list,
+      counts,
+      total: list.length,
+      pct: list.length ? Math.round((counts.delivered / list.length) * 100) : 0
+    };
+  });
+
+  const totals = { delivered: 0, in_flight: 0, planned: 0 };
+  for (const batch of batches) totals[batch.status] += 1;
+  const total = batches.length;
+
+  return {
+    phases,
+    batches,
+    totals,
+    total,
+    pct: total ? Math.round((totals.delivered / total) * 100) : 0,
+    method: 'Delivered = every issue and pull request that names the batch is closed. In flight = an issue or pull request that names it is open. Planned = the batch is named in NOVA-ACADEMY-CONTEXT.md with no issue or pull request yet. Counts come from live GitHub issues and pull requests, not from the 59% sample in data.js.'
+  };
+}
+
+function statusRank(status) {
+  return STATUS_ORDER[status] ?? 9;
+}
+
+
+// The academy launch panel, built from NOVA-ACADEMY-CONTEXT.md v1.0 (24 Nov 2026).
+//
+// Every gate carries the sentence from that document it comes from, in the original
+// Arabic, so the claim can be checked against the source. States are resolved from
+// repo evidence only. Nothing here is a percentage: the document defines no measurable
+// launch milestones that the repository can prove are done.
+
+const PLAN_SOURCE = {
+  file: 'NOVA-ACADEMY-CONTEXT.md',
+  version: 'v1.0 · 24 Nov 2026',
+  notion: [
+    { label: 'Roadmap التنفيذ', url: 'https://app.notion.com/p/42212e0a18d381c1b656cbac57380d15?pvs=204' },
+    { label: 'NOVA — القوالب الخمسة', url: 'https://app.notion.com/p/42212e0a18d3817591fac1be05e4b4e5' },
+    { label: 'Command Center', url: 'https://app.notion.com/p/42212e0a18d381238a71e5dc5cda3e2f' },
+    { label: 'Owner Dashboard', url: 'https://app.notion.com/p/42212e0a18d381628b78d00d16ecf947' },
+    { label: 'Teacher Workspace', url: 'https://app.notion.com/p/42212e0a18d381b6bd79d54b8495dec2' },
+    { label: 'Student Dashboard', url: 'https://app.notion.com/p/42212e0a18d381d9bcd2fe51434ea5fe' },
+    { label: 'Public Website', url: 'https://app.notion.com/p/42212e0a18d381e09a14d7868272e5d' }
+  ]
+};
+
+// Decisions the document already records, as opposed to work still to be done.
+const DECIDED = [
+  {
+    title: 'Audience and level path',
+    quote: '',
+    gloss: '18 and over, university students, General English while studying, target path A1 to B1/B2. A1 to C2 depends on curriculum, assessment and teachers being available.'
+  },
+  {
+    title: 'Study model',
+    quote: '',
+    gloss: 'Online live, one month per level, two sessions a week, two hours per session.'
+  },
+  {
+    title: 'Group shape',
+    quote: '',
+    gloss: 'Standard group of six, small group of four at a different price once that offer is approved.'
+  },
+  {
+    title: 'Market',
+    quote: '',
+    gloss: 'Starts in Egypt. Geographic expansion, specialised programmes and student AI are later decisions.'
+  }
+];
+
+const GATES = [
+  {
+    id: 'pilot-decisions',
+    title: 'Pilot level, price, payment provider, tools and policies',
+    batches: ['P6-B05'],
+    quote: '',
+    gloss: 'The Owner fixes the pilot start level, price, payment provider, tools and policies in P6-B05. Price, payment fees, taxes and teacher pay are settled in the operating policy.',
+    pending: 'Not decided in the repo. No issue or pull request names P6-B05.'
+  },
+  {
+    id: 'group-minimums',
+    title: 'Minimum group size and exception policies',
+    batches: [],
+    quote: '',
+    gloss: 'The minimum to start a group and the exception policies are to be fixed before operation.',
+    pending: 'Required before operation by the document itself. No record of it being fixed.'
+  },
+  {
+    id: 'public-site',
+    title: 'Public website and interest intake',
+    batches: ['P2-B01', 'P2-B02', 'P2-B03'],
+    quote: '',
+    gloss: 'A visitor site that explains the programme, how studying works and the available offer, with a call to register or express interest depending on readiness. Acceptance: the visitor understands the actual offer and completes registration or the interest request.',
+    built: 'Draft pages and the interest form exist in the repo.',
+    caveat: 'The README says the interest endpoint is closed by default and the preview is not deployed, so no visitor can complete that acceptance check yet.'
+  },
+  {
+    id: 'placement-result',
+    title: 'Placement, assessment and published result',
+    batches: [],
+    quote: '',
+    gloss: 'The student starts with a placement, and after the published result chooses a suitable group, books and pays.',
+    pending: 'No placement, assessment or result record exists in this repo.'
+  },
+  {
+    id: 'assessment-model',
+    title: 'Six-skill assessment with reviewer and versioned report',
+    batches: [],
+    quote: '',
+    gloss: 'Six skills, objective marking against approved rules, a qualified reviewer assigned by the Owner, the assigned teacher reviews Writing and runs the Speaking interview, then approves and publishes the result. The report links level and each skill score to evidence, date and version.',
+    pending: 'No assessment model, reviewer assignment or published report in this repo.'
+  },
+  {
+    id: 'booking-payment',
+    title: 'Booking, six-hour seat hold and payment settlement',
+    batches: [],
+    quote: '',
+    gloss: 'An eligible student chooses a group, the seat is held six hours, then settled from the approved payment source. Test the last seat, a duplicate payment return and a late confirmation.',
+    pending: 'No booking, seat hold or payment record in this repo, and no payment provider decided.'
+  },
+  {
+    id: 'teachers',
+    title: 'Teacher onboarding, assignment and substitution history',
+    batches: [],
+    quote: '',
+    gloss: 'The Owner invites a teacher or approves a qualified request after a conflict check. A one-session substitute keeps the assignment history. The teacher marks attendance within that assignment.',
+    pending: 'No teacher records or assignment history in this repo.'
+  },
+  {
+    id: 'finance',
+    title: 'Revenue, reconciliation and teacher dues',
+    batches: [],
+    quote: '',
+    gloss: 'Finance tracks revenue, collection, costs and reconciliation, and teacher dues by the actual teacher, approved hours and service-type price.',
+    pending: 'No finance records, and the operating policy that defines dues is not decided.'
+  },
+  {
+    id: 'materials-homework',
+    title: 'Materials 24 hours ahead, attendance and homework',
+    batches: [],
+    quote: '',
+    gloss: 'Materials released automatically 24 hours before a session stay tied to the session and the group. Attendance is confirmed by the teacher. Homework via Google Forms needs identity verification, submission and duplicate prevention.',
+    pending: 'No session, material or attendance records in this repo.'
+  },
+  {
+    id: 'acceptance',
+    title: 'Integrated acceptance test and pilot sign-off',
+    batches: [],
+    quote: '',
+    gloss: 'One end-to-end acceptance run from visitor to account, assessment, review, published result, group, payment, session and homework. Pilot operation needs technical, academic, operational and financial acceptance.',
+    pending: 'No acceptance run recorded in this repo.'
+  }
+];
+
+function batchStatus(roadmap, id) {
+  const batch = (roadmap?.batches || []).find((b) => b.id === id);
+  return batch ? batch.status : 'unknown';
+}
+
+function computeAcademy(roadmap) {
+  const gates = GATES.map((gate) => {
+    const found = gate.batches.map((id) => ({ id, status: batchStatus(roadmap, id) }));
+    const known = found.filter((b) => b.status !== 'unknown');
+    const anyInFlight = known.some((b) => b.status === 'in_flight');
+    const allDelivered = known.length > 0 && known.every((b) => b.status === 'delivered');
+    let state;
+    let detail;
+    if (!gate.batches.length) {
+      state = 'not-started';
+      detail = gate.pending;
+    } else if (anyInFlight) {
+      state = 'in-progress';
+      detail = `${known.filter((b) => b.status === 'in_flight').map((b) => b.id).join(', ')} in flight. ${gate.caveat || ''}`.trim();
+    } else if (allDelivered) {
+      state = 'built-not-live';
+      detail = `${gate.built} ${gate.caveat || ''}`.trim();
+    } else if (known.length && known.every((b) => b.status === 'planned')) {
+      state = 'not-started';
+      detail = gate.pending;
+    } else {
+      state = 'not-started';
+      detail = gate.pending;
+    }
+    const evidence = [];
+    for (const b of (roadmap?.batches || []).filter((x) => gate.batches.includes(x.id))) {
+      for (const issue of b.evidence.issues) evidence.push({ label: `issue #${issue.number}`, url: issue.url });
+      for (const pull of b.evidence.pulls) evidence.push({ label: `PR #${pull.number}`, url: pull.url });
+    }
+    return { id: gate.id, title: gate.title, state, detail, quote: gate.quote, gloss: gate.gloss, evidence };
+  });
+
+  const built = gates.filter((g) => g.state === 'built-not-live').length;
+  const inFlight = gates.filter((g) => g.state === 'in-progress').length;
+
+  return {
+    status: 'not-launched',
+    status_label: 'Not launched',
+    source: PLAN_SOURCE,
+    headline: `Not launched. ${gates.length} launch gates come from the context document: ${built} with build evidence, ${inFlight} in flight, none signed off. There is no launch percentage, because the document defines no measurable launch milestone that this repo can prove done.`,
+    decided: DECIDED,
+    gates,
+    unknown: [
+      'The linked Notion pages are shown but not read by this page. Anything that lives only there is unverified here.',
+      'Whether a pilot cohort, a price or a payment provider has been agreed outside the repo is unknown to this page.',
+      'No deployed environment, database or payment account is recorded in the repo.'
+    ]
+  };
+}
+
+
+// Data layer. Three interchangeable sources behind one normalized state:
+//   direct  - api.github.com with a token held in this browser (default, GitHub Pages shape)
+//   static  - prebuilt JSON files (offline dev, or a build-step deployment)
+//   server  - a small backend with /api/state and optional SSE (future replacement)
+
+
+
+const API = 'https://api.github.com';
+const LS_TOKEN = 'nova.token';
+const LS_JOBS_REPO = 'nova.jobsRepo';
+
+const DEFAULT_JOBS_REPO = `${CONFIG.repo.owner}/nova-agent-status`;
+
+function getToken() {
+  try { return localStorage.getItem(LS_TOKEN) || ''; } catch { return ''; }
+}
+function setToken(value) {
+  try {
+    if (value) localStorage.setItem(LS_TOKEN, value);
+    else localStorage.removeItem(LS_TOKEN);
+  } catch { /* private mode: token lives for this page only */ }
+}
+function getJobsRepo() {
+  try { return localStorage.getItem(LS_JOBS_REPO) || DEFAULT_JOBS_REPO; } catch { return DEFAULT_JOBS_REPO; }
+}
+function setJobsRepo(value) {
+  try {
+    if (value) localStorage.setItem(LS_JOBS_REPO, value);
+    else localStorage.removeItem(LS_JOBS_REPO);
+  } catch { /* ignore */ }
+}
+
+// ---------------------------------------------------------------- http
+
+const etags = new Map();
+
+class HttpError extends Error {
+  constructor(status, message, url) {
+    super(message);
+    this.status = status;
+    this.url = url;
+  }
+}
+
+async function gh(path, { token, method = 'GET', body, cache = true, accept = 'application/vnd.github+json' } = {}) {
+  const url = path.startsWith('http') ? path : API + path;
+  const headers = { Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const cached = cache ? etags.get(url) : null;
+  if (cached) headers['If-None-Match'] = cached.etag;
+
+  const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (res.status === 304 && cached) return { data: cached.data, etag: cached.etag, notModified: true, res };
+  if (res.status === 204) return { data: null, res };
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`;
+    try {
+      const payload = await res.json();
+      if (payload && payload.message) message = `${res.status}: ${payload.message}`;
+    } catch { /* keep status text */ }
+    throw new HttpError(res.status, message, url);
+  }
+  const data = await res.json();
+  const etag = res.headers.get('etag');
+  if (cache && etag) etags.set(url, { etag, data });
+  return { data, etag, res };
+}
+
+async function ghFile(owner, repo, path, token, ref) {
+  const q = ref ? `?ref=${encodeURIComponent(ref)}` : '';
+  const { data } = await gh(`/repos/${owner}/${repo}/contents/${path}${q}`, { token, cache: false });
+  if (!data || !data.content) return '';
+  const bin = atob(String(data.content).replace(/\s/g, ''));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+// ---------------------------------------------------------------- normalization
+
+function normalizeRepo(raw) {
+  if (!raw) return null;
+  return {
+    full_name: raw.full_name,
+    html_url: raw.html_url,
+    private: !!raw.private,
+    default_branch: raw.default_branch || null,
+    description: raw.description || '',
+    language: raw.language || '',
+    pushed_at: raw.pushed_at || raw.updated_at || null,
+    open_issues_count: typeof raw.open_issues_count === 'number' ? raw.open_issues_count : null
+  };
+}
+
+function normalizeCommit(raw) {
+  if (!raw) return null;
+  const commit = raw.commit || {};
+  return {
+    sha: raw.sha,
+    short: String(raw.sha || '').slice(0, 7),
+    message: (commit.message || '').split('\n')[0],
+    author: (commit.author && (commit.author.name || commit.author.email)) || (raw.author && raw.author.login) || 'unknown',
+    date: (commit.author && commit.author.date) || commit.committer?.date || null,
+    url: raw.html_url || null
+  };
+}
+
+function normalizeRuns(raw) {
+  const runs = (raw && raw.workflow_runs) || [];
+  const items = runs.slice(0, 8).map((r) => ({
+    id: r.id,
+    name: r.name || r.display_title || 'workflow',
+    status: r.status,
+    conclusion: r.conclusion,
+    branch: r.head_branch,
+    sha: String(r.head_sha || '').slice(0, 7),
+    number: r.run_number,
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+    url: r.html_url
+  }));
+  const worst = items.find((r) => r.status === 'completed' && r.conclusion && r.conclusion !== 'success');
+  const running = items.find((r) => r.status !== 'completed');
+  let status = 'unknown';
+  if (running) status = 'running';
+  else if (worst) status = 'failing';
+  else if (items.some((r) => r.conclusion === 'success')) status = 'passing';
+  return { status, runs: items };
+}
+
+function normalizeIssue(raw) {
+  return {
+    number: raw.number,
+    title: raw.title,
+    state: raw.state,
+    author: raw.user ? raw.user.login : 'unknown',
+    labels: (raw.labels || []).map((l) => (typeof l === 'string' ? l : l.name)).filter(Boolean),
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+    html_url: raw.html_url,
+    comments: raw.comments || 0
+  };
+}
+
+function normalizePull(raw) {
+  return {
+    number: raw.number,
+    title: raw.title,
+    state: raw.state,
+    merged: !!raw.merged_at,
+    draft: !!raw.draft,
+    author: raw.user ? raw.user.login : 'unknown',
+    head_ref: raw.head && raw.head.ref,
+    base_ref: raw.base && raw.base.ref,
+    head_sha: raw.head && raw.head.sha,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+    html_url: raw.html_url,
+    comments: (raw.comments || 0) + (raw.review_comments || 0)
+  };
+}
+
+// ---------------------------------------------------------------- jobs feed
+
+function normalizeJobs(raw, sourceLabel) {
+  const jobs = Array.isArray(raw && raw.jobs) ? raw.jobs : [];
+  return {
+    source: sourceLabel,
+    updated_at: (raw && raw.updated_at) || null,
+    jobs: jobs.map((j) => ({
+      id: j.id,
+      title: j.title || j.id,
+      agent: j.agent || 'unknown',
+      status: j.status || 'unknown',
+      started_at: j.started_at || null,
+      updated_at: j.updated_at || null,
+      last_line: j.last_line || '',
+      url: j.url || null,
+      lines: Array.isArray(j.lines) ? j.lines.slice(-12) : []
+    })).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
+  };
+}
+
+// ---------------------------------------------------------------- sources
+
+function withGaps(state, gaps) {
+  return { ...state, gaps: [...(state.gaps || []), ...gaps] };
+}
+
+async function loadDirect(token) {
+  const { owner, name } = CONFIG.repo;
+  const base = `/repos/${owner}/${name}`;
+  const gaps = [];
+
+  const results = await Promise.allSettled([
+    gh(`${base}`, { token }),
+    gh(`${base}/commits?per_page=1`, { token }),
+    gh(`${base}/branches?per_page=100`, { token }),
+    gh(`${base}/actions/runs?per_page=8`, { token }),
+    gh(`${base}/issues?state=open&per_page=50`, { token }),
+    gh(`${base}/pulls?state=open&per_page=50`, { token }),
+    gh(`${base}/issues?state=all&per_page=100`, { token }),
+    gh(`${base}/pulls?state=all&per_page=100`, { token }),
+    ghFile(owner, name, CONFIG.contextPath, token, undefined)
+  ]);
+
+  const take = (index, label) => {
+    const r = results[index];
+    if (r.status === 'fulfilled') return r.value.data;
+    gaps.push(`${label}: ${r.reason && r.reason.message ? r.reason.message : 'unavailable'}`);
+    return null;
+  };
+
+  const repoRaw = take(0, 'Repository');
+  if (!repoRaw && results[0].status === 'rejected' && results[0].reason.status === 401) {
+    throw new HttpError(401, 'Token rejected by GitHub. Check it has not expired and can read this repository.', '');
+  }
+  const commitRaw = take(1, 'Last commit');
+  const branchesRaw = take(2, 'Branches');
+  const runsRaw = take(3, 'CI runs');
+  const issuesOpenRaw = take(4, 'Open issues');
+  const pullsOpenRaw = take(5, 'Open pull requests');
+  const issuesAllRaw = take(6, 'Issue history');
+  const pullsAllRaw = take(7, 'Pull request history');
+  const contextMd = results[8].status === 'fulfilled' ? results[8].value : '';
+
+  const issuesOpen = (issuesOpenRaw || []).filter((i) => !i.pull_request).map(normalizeIssue);
+  const pullsOpen = (pullsOpenRaw || []).map(normalizePull);
+  const issuesAll = (issuesAllRaw || []).filter((i) => !i.pull_request).map(normalizeIssue);
+  const pullsAll = (pullsAllRaw || []).map(normalizePull);
+
+  const roadmap = computeRoadmap({ contextMarkdown: contextMd, issues: issuesAll, pulls: pullsAll });
+  const academy = computeAcademy(roadmap);
+
+  // Job feed from the separate private status repo. A missing repo is a normal, reported state.
+  let jobs = { source: 'none', updated_at: null, jobs: [] };
+  const [jobsOwner, jobsName] = String(getJobsRepo()).split('/');
+  if (jobsOwner && jobsName) {
+    try {
+      const text = await ghFile(jobsOwner, jobsName, 'data/jobs.json', token, undefined);
+      jobs = normalizeJobs(JSON.parse(text), `${jobsOwner}/${jobsName}`);
+    } catch (error) {
+      jobs = { source: 'none', updated_at: null, jobs: [], error: error.status === 404 ? `Status repo ${jobsOwner}/${jobsName} not found or not readable by this token` : error.message };
+    }
+  }
+
+  return {
+    meta: {
+      mode: 'direct',
+      source_label: 'Live · GitHub API',
+      repo: `${owner}/${name}`,
+      generated_at: new Date().toISOString(),
+      context_loaded: !!contextMd
+    },
+    repo: normalizeRepo(repoRaw),
+    last_commit: normalizeCommit(commitRaw && commitRaw[0]),
+    branches: (branchesRaw || []).map((b) => ({ name: b.name, sha: String(b.commit?.sha || '').slice(0, 7), protected: !!b.protected })),
+    ci: normalizeRuns(runsRaw),
+    issues: { open: issuesOpen.length, items: issuesOpen },
+    pulls: { open: pullsOpen.length, items: pullsOpen },
+    roadmap,
+    academy,
+    recent: [...issuesAll, ...pullsAll]
+      .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
+      .slice(0, 12),
+    jobs,
+    gaps
+  };
+}
+
+async function loadStatic() {
+  const [dataRes, jobsRes] = await Promise.all([
+    fetch(CONFIG.dataUrl, { cache: 'no-store' }),
+    fetch(CONFIG.jobsUrl, { cache: 'no-store' }).catch(() => null)
+  ]);
+  if (!dataRes.ok) throw new Error(`No built data at ${CONFIG.dataUrl} (${dataRes.status})`);
+  const state = await dataRes.json();
+  const jobsRaw = jobsRes && jobsRes.ok ? await jobsRes.json() : null;
+  const state2 = {
+    ...state,
+    jobs: jobsRaw ? normalizeJobs(jobsRaw, CONFIG.jobsUrl) : (state.jobs || { source: 'none', jobs: [] }),
+    gaps: state.gaps || []
+  };
+  return state2;
+}
+
+async function loadServer() {
+  const res = await fetch(`${CONFIG.apiBase}/api/state`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Backend returned ${res.status}`);
+  const state = await res.json();
+  return { ...state, meta: { ...(state.meta || {}), mode: 'server', source_label: 'Live · backend' } };
+}
+
+// ---------------------------------------------------------------- store
+
+const store = {
+  state: null,
+  status: 'idle',
+  error: null,
+  mode: null,
+  subs: new Set(),
+  subscribe(fn) {
+    this.subs.add(fn);
+    if (this.state || this.error) fn(this.snapshot());
+    return () => this.subs.delete(fn);
+  },
+  snapshot() {
+    return { status: this.status, error: this.error, mode: this.mode, state: this.state };
+  },
+  emit() {
+    const snap = this.snapshot();
+    for (const fn of this.subs) fn(snap);
+  }
+};
+
+function resolveMode() {
+  if (CONFIG.mode !== 'auto') return CONFIG.mode;
+  if (CONFIG.apiBase) return 'server';
+  if (getToken()) return 'direct';
+  return 'static';
+}
+
+let timer = null;
+let events = null;
+
+async function refresh({ silent = false } = {}) {
+  const mode = resolveMode();
+  store.mode = mode;
+  if (!silent) {
+    store.status = store.state ? 'refreshing' : 'loading';
+    store.emit();
+  }
+  try {
+    let next;
+    if (mode === 'direct') next = await loadDirect(getToken());
+    else if (mode === 'server') next = await loadServer();
+    else next = await loadStatic();
+    store.state = next;
+    store.status = 'ready';
+    store.error = null;
+  } catch (error) {
+    store.status = 'error';
+    store.error = error.message || String(error);
+    if (error.status === 401) store.status = 'unauthorized';
+    // A page with no bundled data and no token is the normal first run, not a failure.
+    if (mode === 'static' && /No built data|404/.test(store.error)) store.status = 'needs-token';
+  }
+  store.emit();
+}
+
+function start() {
+  stop();
+  refresh();
+  const mode = resolveMode();
+  if (mode === 'server' && CONFIG.apiBase && 'EventSource' in window) {
+    try {
+      events = new EventSource(`${CONFIG.apiBase}/api/stream`);
+      events.addEventListener('state', (event) => {
+        try {
+          store.state = JSON.parse(event.data);
+          store.status = 'ready';
+          store.emit();
+        } catch { /* ignore malformed frame */ }
+      });
+    } catch { /* polling below still covers it */ }
+  }
+  timer = setInterval(() => {
+    if (document.visibilityState === 'visible') refresh({ silent: true });
+  }, CONFIG.pollMs);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresh({ silent: true });
+  });
+}
+
+function stop() {
+  if (timer) clearInterval(timer);
+  if (events) { events.close(); events = null; }
+  timer = null;
+}
+
+// ---------------------------------------------------------------- write actions
+
+const ACTIONS = {
+  issue: {
+    label: 'Open an issue',
+    path: (repo) => `/repos/${repo}/issues`,
+    method: 'POST',
+    build: (form) => {
+      const body = { title: form.title.trim() };
+      if (form.body.trim()) body.body = form.body;
+      const labels = form.labels.split(',').map((s) => s.trim()).filter(Boolean);
+      if (labels.length) body.labels = labels;
+      return body;
+    }
+  },
+  comment: {
+    label: 'Comment on a pull request',
+    path: (repo, form) => `/repos/${repo}/issues/${Number(form.number)}/comments`,
+    method: 'POST',
+    build: (form) => ({ body: form.body })
+  },
+  review: {
+    label: 'Review a pull request',
+    path: (repo, form) => `/repos/${repo}/pulls/${Number(form.number)}/reviews`,
+    method: 'POST',
+    build: (form) => ({ event: form.verdict, body: form.body })
+  }
+};
+
+async function digest(text) {
+  if (globalThis.crypto && crypto.subtle) {
+    const bytes = new TextEncoder().encode(text);
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  }
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+// Build the exact request Ali reviews. Nothing is sent here.
+async function previewAction(kind, form) {
+  const action = ACTIONS[kind];
+  if (!action) throw new Error(`Unknown action ${kind}`);
+  const repo = `${CONFIG.repo.owner}/${CONFIG.repo.name}`;
+  const path = action.path(repo, form);
+  const body = action.build(form);
+  const method = action.method;
+  const fingerprint = await digest(JSON.stringify({ kind, method, path, body }));
+  return {
+    approvalId: `ap_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    fingerprint,
+    kind,
+    method,
+    path,
+    body,
+    repo,
+    created_at: new Date().toISOString(),
+    summary: `${action.label} · ${repo}`
+  };
+}
+
+// Executes only a preview that was approved: the fingerprint must match what the
+// user saw, and it is single use. In server mode the backend re-checks it.
+async function executeAction(approved, token) {
+  if (!approved || !approved.fingerprint) throw new Error('No approved action');
+  const recomputed = await digest(JSON.stringify({ kind: approved.kind, method: approved.method, path: approved.path, body: approved.body }));
+  if (recomputed !== approved.fingerprint) throw new Error('The request changed after you approved it. Nothing was sent.');
+  if (Date.now() - Date.parse(approved.created_at) > 10 * 60 * 1000) throw new Error('This approval is more than 10 minutes old. Preview it again.');
+
+  if (store.mode === 'server' && CONFIG.apiBase) {
+    const res = await fetch(`${CONFIG.apiBase}/api/actions/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approval_id: approved.approvalId, fingerprint: approved.fingerprint, path: approved.path, method: approved.method, body: approved.body })
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(payload.error || `Backend returned ${res.status}`);
+    return payload;
+  }
+
+  if (store.mode !== 'direct') throw new Error('This build has no write path. Add a token with write permission on the repository.');
+  const { data } = await gh(approved.path, { token, method: approved.method, body: approved.body, cache: false });
+  return { url: (data && (data.html_url || data.url)) || null, number: data && data.number };
+}
+
+const ACTION_LABELS = Object.fromEntries(Object.entries(ACTIONS).map(([k, v]) => [k, v.label]));
+
+
+
+
+// ---------------------------------------------------------------- tiny dom helper
+
+function h(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key === 'class') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else if (key === 'html') node.innerHTML = value;
+      else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
+      else if (key === 'dataset') Object.assign(node.dataset, value);
+      else node.setAttribute(key, value);
+    }
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+const $ = (id) => document.getElementById(id);
+
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+// ---------------------------------------------------------------- time
+
+const relFmt = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+function fmtRel(iso) {
+  if (!iso) return 'unknown';
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return 'unknown';
+  const diff = Math.round((then - Date.now()) / 1000);
+  const abs = Math.abs(diff);
+  if (abs < 45) return 'just now';
+  if (abs < 3600) return relFmt.format(Math.round(diff / 60), 'minute');
+  if (abs < 86400) return relFmt.format(Math.round(diff / 3600), 'hour');
+  if (abs < 2592000) return relFmt.format(Math.round(diff / 86400), 'day');
+  return relFmt.format(Math.round(diff / 2592000), 'month');
+}
+
+function fmtAbs(iso) {
+  if (!iso) return 'unknown';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'unknown';
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function shortDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+// ---------------------------------------------------------------- toast + sheet
+
+let toastTimer = null;
+function toast(message) {
+  const node = $('toast');
+  node.textContent = message;
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 4200);
+}
+
+function openSheet({ title, content, actions }) {
+  $('sheet-title').textContent = title;
+  const body = $('sheet-content');
+  clear(body);
+  body.append(content);
+  const row = $('sheet-actions');
+  clear(row);
+  for (const action of actions || []) {
+    row.append(h('button', {
+      class: `btn ${action.className || ''}`,
+      type: 'button',
+      text: action.label,
+      onclick: action.onClick
+    }));
+  }
+  $('sheet').hidden = false;
+  $('sheet').setAttribute('aria-hidden', 'false');
+}
+
+function closeSheet() {
+  $('sheet').hidden = true;
+  $('sheet').setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('click', (event) => {
+  if (event.target.dataset && event.target.dataset.close) closeSheet();
+});
+
+// ---------------------------------------------------------------- tabs
+
+const TABS = ['overview', 'roadmap', 'activity', 'actions'];
+
+function showTab(name) {
+  const tab = TABS.includes(name) ? name : 'overview';
+  for (const candidate of TABS) {
+    $(`tab-${candidate}`).hidden = candidate !== tab;
+    const link = document.querySelector(`.tab[data-tab="${candidate}"]`);
+    if (link) link.classList.toggle('is-active', candidate === tab);
+  }
+}
+
+window.addEventListener('hashchange', () => showTab(location.hash.replace('#', '')));
+
+// ---------------------------------------------------------------- header
+
+function renderHeader(snap) {
+  const chip = $('source-chip');
+  const link = $('repo-link');
+  const repoPath = `${CONFIG.repo.owner}/${CONFIG.repo.name}`;
+  link.textContent = repoPath;
+  link.href = `https://github.com/${repoPath}`;
+
+  clear(chip);
+  chip.className = 'chip';
+  if (snap.status === 'loading' || snap.status === 'idle') {
+    chip.classList.add('chip-muted');
+    chip.textContent = 'connecting';
+    return;
+  }
+  if (snap.status === 'needs-token') {
+    chip.classList.add('chip-muted');
+    chip.textContent = 'not connected';
+    return;
+  }
+  if (snap.status === 'error' || snap.status === 'unauthorized') {
+    chip.classList.add('chip-bad');
+    chip.textContent = 'offline';
+    return;
+  }
+  const state = snap.state;
+  const at = state?.meta?.generated_at;
+  const mode = state?.meta?.mode || snap.mode;
+  if (mode === 'direct') {
+    chip.classList.add('chip-live');
+    chip.append(h('span', { class: 'dot dot-ok' }), h('span', { text: `Live · ${fmtRel(at)}` }));
+  } else if (mode === 'server') {
+    chip.classList.add('chip-live');
+    chip.append(h('span', { class: 'dot dot-ok' }), h('span', { text: `Live · backend · ${fmtRel(at)}` }));
+  } else {
+    chip.classList.add('chip-build');
+    chip.append(h('span', { class: 'dot dot-warn' }), h('span', { text: `Snapshot · ${fmtRel(at)}` }));
+  }
+}
+
+// ---------------------------------------------------------------- banner
+
+function renderBanner(snap) {
+  const node = $('banner');
+  clear(node);
+  node.className = 'banner';
+  if (snap.status === 'loading' || snap.status === 'idle') {
+    node.hidden = false;
+    node.textContent = 'Loading live repository data from GitHub.';
+    return;
+  }
+  if (snap.status === 'unauthorized') {
+    node.hidden = false;
+    node.classList.add('is-bad');
+    node.append(
+      h('strong', { text: 'GitHub rejected the saved token. ' }),
+      h('span', { text: snap.error || '' }),
+      h('div', { style: 'margin-top:8px' }, h('button', {
+        class: 'btn', type: 'button', text: 'Update token', onclick: openTokenModal
+      }))
+    );
+    return;
+  }
+  if (snap.status === 'needs-token') {
+    node.hidden = false;
+    node.append(
+      h('strong', { text: 'Not connected yet. ' }),
+      h('span', { text: 'This page ships without data. Paste a fine-grained GitHub token once and it reads the repository live on this device.' }),
+      h('div', { style: 'margin-top:8px' }, h('button', {
+        class: 'btn btn-primary', type: 'button', text: 'Connect GitHub', onclick: openTokenModal
+      }))
+    );
+    return;
+  }
+  if (snap.status === 'error') {
+    node.hidden = false;
+    node.classList.add('is-bad');
+    node.textContent = `Could not load data: ${snap.error}`;
+    return;
+  }
+  const isStatic = snap.state && snap.state.meta && snap.state.meta.mode === 'static';
+  if (isStatic) {
+    node.hidden = false;
+    node.append(
+      h('span', { text: 'Snapshot build. Connect GitHub to read this repository live and to use the quick actions. ' }),
+      h('button', { class: 'btn', type: 'button', style: 'margin-top:8px', text: 'Connect GitHub', onclick: openTokenModal })
+    );
+    return;
+  }
+  node.hidden = true;
+}
+
+// ---------------------------------------------------------------- overview
+
+const GATE_LABEL = {
+  'built-not-live': 'Built, not live',
+  'in-progress': 'In progress',
+  'not-started': 'Not started',
+  'no-evidence': 'No evidence',
+  partial: 'Partial'
+};
+const GATE_TONE = { 'built-not-live': 'warn', 'in-progress': 'live', 'not-started': '', 'no-evidence': '', partial: 'warn' };
+
+function academyCard(state) {
+  const card = $('academy');
+  clear(card);
+  const academy = state.academy;
+  if (!academy) { card.hidden = true; return; }
+  card.hidden = false;
+
+  card.append(
+    h('div', { class: 'card-head' },
+      h('h2', { text: 'Academy launch' }),
+      h('span', { class: 'chip chip-warn', text: academy.status_label.toUpperCase() })
+    ),
+    h('p', { class: 'academy-headline', text: academy.headline }),
+    h('p', { class: 'academy-source', text: `Source: ${academy.source.file} · ${academy.source.version}` })
+  );
+
+  // Decisions the document already records.
+  const decided = h('details', { class: 'academy-decided' },
+    h('summary', { text: `Decided in the plan (${academy.decided.length})` })
+  );
+  for (const item of academy.decided) {
+    decided.append(
+      h('div', { class: 'decision' },
+        h('div', { class: 'decision-title', text: item.title }),
+        h('p', { class: 'quote', dir: 'rtl', lang: 'ar', text: item.quote }),
+        h('p', { class: 'gloss', text: item.gloss })
+      )
+    );
+  }
+  card.append(decided);
+
+  // Launch gates, each with the sentence it comes from.
+  card.append(h('div', { class: 'kv-label', style: 'margin:14px 0 2px', text: `Launch gates (${academy.gates.length})` }));
+  const gates = h('div', { class: 'gates' });
+  for (const gate of academy.gates) {
+    const row = h('div', { class: 'gate' },
+      h('div', { class: 'gate-top' },
+        h('span', { class: `dot dot-${GATE_TONE[gate.state] || ''}` }),
+        h('span', { class: 'gate-title', text: gate.title }),
+        h('span', { class: `gate-state gate-${gate.state}`, text: GATE_LABEL[gate.state] || gate.state })
+      ),
+      h('div', { class: 'gate-detail', text: gate.detail })
+    );
+    if (gate.quote) {
+      row.append(h('p', { class: 'quote', dir: 'rtl', lang: 'ar', text: gate.quote }));
+    }
+    if (gate.gloss) row.append(h('p', { class: 'gloss', text: gate.gloss }));
+    if (gate.evidence.length) {
+      const links = h('div', { class: 'batch-evidence' });
+      for (const item of gate.evidence) {
+        links.append(h('a', { href: item.url, target: '_blank', rel: 'noreferrer', text: item.label }));
+      }
+      row.append(links);
+    }
+    gates.append(row);
+  }
+  card.append(gates);
+
+  // Linked pages, shown but not read.
+  const links = h('div', { class: 'batch-evidence', style: 'margin-top:10px' });
+  for (const page of academy.source.notion) {
+    links.append(h('a', { href: page.url, target: '_blank', rel: 'noreferrer', text: page.label }));
+  }
+  card.append(
+    h('div', { style: 'margin-top:12px;border-top:1px solid var(--line-soft);padding-top:10px' },
+      h('div', { class: 'kv-label', text: 'Linked pages, not read by this page' }),
+      links
+    ),
+    h('details', { class: 'method', style: 'margin-top:10px' },
+      h('summary', { text: 'What this page cannot see' }),
+      h('ul', { class: 'steps' }, ...academy.unknown.map((line) => h('li', { text: line })))
+    )
+  );
+}
+
+function heroCard(state) {
+  const roadmap = state.roadmap;
+  const card = $('hero');
+  clear(card);
+  if (!roadmap) {
+    card.append(h('p', { class: 'empty', text: 'No roadmap data.' }));
+    return;
+  }
+  const t = roadmap.totals || {};
+  const total = roadmap.total || 0;
+  const deliveredPct = total ? (t.delivered / total) * 100 : 0;
+  const flightPct = total ? (t.in_flight / total) * 100 : 0;
+
+  card.append(
+    h('div', { class: 'hero-top' },
+      h('div', null,
+        h('div', { class: 'hero-label', text: 'Command Center build progress' }),
+        h('div', { class: 'hero-pct' }, String(roadmap.pct ?? 0), h('span', { text: '%' })),
+        h('div', { class: 'hero-scope', text: 'Batches of this tool and the platform shell. Not the academy launch.' })
+      ),
+      h('div', { class: 'hero-counts' },
+        h('div', null, h('b', { text: String(t.delivered ?? 0) }), 'delivered'),
+        h('div', null, h('b', { text: String(t.in_flight ?? 0) }), 'in flight'),
+        h('div', null, h('b', { text: String(t.planned ?? 0) }), 'planned')
+      )
+    ),
+    h('div', { class: 'bar' },
+      h('div', { class: 'bar-fill', style: `width:${deliveredPct}%` }),
+      h('div', { class: 'bar-fill is-flight', style: `width:${flightPct}%` })
+    ),
+    h('div', { class: 'small muted' },
+      `${t.delivered ?? 0} of ${total} build batches known from the repo are delivered.`
+    ),
+    h('details', { class: 'method', style: 'margin-top:10px' },
+      h('summary', { text: 'How this number is computed' }),
+      h('p', { style: 'margin:8px 0 0', text: roadmap.method })
+    )
+  );
+}
+
+function healthCard(state) {
+  const card = $('health');
+  clear(card);
+  const repo = state.repo || {};
+  const ci = state.ci || { status: 'unknown', runs: [] };
+  const commit = state.last_commit;
+
+  const ciClass = ci.status === 'passing' ? 'chip-ok' : ci.status === 'failing' ? 'chip-bad' : ci.status === 'running' ? 'chip-warn' : 'chip-muted';
+  const ciText = ci.status === 'unknown' ? 'no data' : ci.status;
+
+  card.append(
+    h('div', { class: 'card-head' },
+      h('h2', { text: 'Repo health' }),
+      h('span', { class: 'hint', text: repo.private ? 'private repo' : 'public repo' })
+    ),
+    h('div', { class: 'kv' },
+      h('div', { class: 'kv-item' },
+        h('div', { class: 'kv-label', text: 'Default branch' }),
+        h('div', { class: 'kv-value mono', text: repo.default_branch || 'unknown' })
+      ),
+      h('div', { class: 'kv-item' },
+        h('div', { class: 'kv-label', text: 'Branches' }),
+        h('div', { class: 'kv-value mono', text: state.branches ? String(state.branches.length) : 'unknown' })
+      ),
+      h('div', { class: 'kv-item' },
+        h('div', { class: 'kv-label', text: 'CI' }),
+        h('div', { class: 'kv-value' }, h('span', { class: `chip ${ciClass}`, text: ciText })),
+        ci.configured && ci.configured.length
+          ? h('div', { class: 'kv-sub', text: `${ci.configured.length} workflows configured` })
+          : null
+      ),
+      h('div', { class: 'kv-item' },
+        h('div', { class: 'kv-label', text: 'Open issues' }),
+        h('div', { class: 'kv-value mono', text: state.issues ? String(state.issues.open) : 'unknown' })
+      ),
+      h('div', { class: 'kv-item' },
+        h('div', { class: 'kv-label', text: 'Open PRs' }),
+        h('div', { class: 'kv-value mono', text: state.pulls ? String(state.pulls.open) : 'unknown' })
+      ),
+      h('div', { class: 'kv-item' },
+        h('div', { class: 'kv-label', text: 'Last push' }),
+        h('div', { class: 'kv-value', text: repo.pushed_at ? fmtRel(repo.pushed_at) : 'unknown' }),
+        h('div', { class: 'kv-sub', text: repo.pushed_at ? fmtAbs(repo.pushed_at) : '' })
+      )
+    )
+  );
+
+  if (commit) {
+    card.append(
+      h('div', { class: 'commit' },
+        h('div', { class: 'kv-label', text: 'Last commit' }),
+        h('div', { class: 'commit-msg', text: commit.message || '(no message)' }),
+        h('div', { class: 'commit-meta' },
+          commit.url ? h('a', { href: commit.url, target: '_blank', rel: 'noreferrer', text: commit.short }) : commit.short,
+          ` · ${commit.author} · ${fmtAbs(commit.date)}`
+        )
+      )
+    );
+  }
+
+  if (state.branches && state.branches.length) {
+    const list = h('div', { class: 'branch-list' });
+    for (const branch of state.branches) {
+      list.append(h('span', {
+        class: `branch ${branch.name === repo.default_branch ? 'is-default' : ''}`,
+        text: branch.name
+      }));
+    }
+    card.append(h('details', { style: 'margin-top:11px' },
+      h('summary', { class: 'kv-label', style: 'cursor:pointer', text: `Branches (${state.branches.length})` }),
+      list
+    ));
+  }
+
+  if ((!ci.runs || !ci.runs.length) && ci.configured && ci.configured.length) {
+    const list = h('div', { class: 'branch-list' });
+    for (const name of ci.configured.slice(0, 6)) {
+      list.append(h('span', { class: 'branch', text: `${name} · configured` }));
+    }
+    card.append(h('div', { style: 'margin-top:11px' },
+      h('div', { class: 'kv-label', text: 'CI workflows (last run needs a token)' }), list));
+  }
+
+  if (ci.runs && ci.runs.length) {
+    const list = h('div', { class: 'branch-list' });
+    for (const run of ci.runs.slice(0, 4)) {
+      const cls = run.conclusion === 'success' ? 'is-default' : '';
+      list.append(h('a', {
+        class: `branch ${cls}`,
+        href: run.url || '#',
+        target: '_blank',
+        rel: 'noreferrer',
+        text: `${run.name} · ${run.conclusion || run.status}`
+      }));
+    }
+    card.append(h('div', { style: 'margin-top:11px' }, h('div', { class: 'kv-label', text: 'Recent CI runs' }), list));
+  }
+}
+
+function queueCard(state) {
+  const card = $('queue');
+  clear(card);
+  const blocked = [];
+  const next = [];
+  const defaultBranch = (state.repo && state.repo.default_branch) || 'main';
+
+  if (state.ci && state.ci.status === 'failing') {
+    const bad = (state.ci.runs || []).find((r) => r.conclusion && r.conclusion !== 'success');
+    blocked.push({
+      tone: 'bad',
+      title: bad ? `CI failing: ${bad.name} on ${bad.branch}` : 'CI failing',
+      why: bad ? `${bad.sha} · ${fmtRel(bad.updated_at)}` : '',
+      url: bad && bad.url
+    });
+  }
+
+  for (const pr of (state.pulls && state.pulls.items) || []) {
+    if (pr.draft) {
+      blocked.push({
+        tone: 'warn',
+        title: `Draft PR #${pr.number} needs a review decision`,
+        why: `${pr.title} · ${pr.head_ref} → ${pr.base_ref}`,
+        url: pr.html_url
+      });
+    } else if (pr.base_ref && pr.base_ref !== defaultBranch) {
+      blocked.push({
+        tone: 'warn',
+        title: `PR #${pr.number} targets ${pr.base_ref}, not ${defaultBranch}`,
+        why: 'Decide whether it lands on the phase branch or on main.',
+        url: pr.html_url
+      });
+    }
+  }
+
+  const weekAgo = Date.now() - 7 * 86400000;
+  for (const issue of (state.issues && state.issues.items) || []) {
+    if (Date.parse(issue.updated_at || issue.created_at) < weekAgo) {
+      blocked.push({
+        tone: 'warn',
+        title: `Issue #${issue.number} has been open for a week`,
+        why: issue.title,
+        url: issue.html_url
+      });
+    }
+  }
+
+  const batches = (state.roadmap && state.roadmap.batches) || [];
+  for (const batch of batches.filter((b) => b.status === 'in_flight')) {
+    const pr = batch.evidence.pulls.find((p) => p.state === 'open');
+    next.push({
+      tone: 'live',
+      title: `${batch.id} ${batch.title || ''}`.trim(),
+      why: pr ? `Review and land PR #${pr.number}` : 'Finish the open issue',
+      url: pr ? pr.url : (batch.evidence.issues.find((i) => i.state === 'open') || {}).url
+    });
+  }
+  for (const batch of batches.filter((b) => b.status === 'planned').slice(0, 4)) {
+    next.push({
+      tone: 'muted',
+      title: `${batch.id} not started`,
+      why: 'Named in the context document, no issue or pull request yet',
+      url: null
+    });
+  }
+
+  const renderBlock = (title, items) => {
+    const block = h('div', { class: 'queue-block' }, h('div', { class: 'queue-title', text: title }));
+    if (!items.length) {
+      block.append(h('div', { class: 'empty', text: 'Nothing here.' }));
+      return block;
+    }
+    for (const item of items) {
+      const text = h('div', { class: 'text' },
+        item.url ? h('a', { href: item.url, target: '_blank', rel: 'noreferrer', text: item.title }) : h('span', { text: item.title }),
+        item.why ? h('div', { class: 'why', text: item.why }) : null
+      );
+      block.append(h('div', { class: 'queue-item' }, h('span', { class: `dot dot-${item.tone === 'muted' ? '' : item.tone}` }), text));
+    }
+    return block;
+  };
+
+  card.append(
+    h('div', { class: 'card-head' }, h('h2', { text: "What's blocked / what's next" })),
+    renderBlock('Needs a decision', blocked),
+    renderBlock('Next up', next)
+  );
+}
+
+function gapsCard(state) {
+  const card = $('gaps');
+  const gaps = state.gaps || [];
+  clear(card);
+  if (!gaps.length) { card.hidden = true; return; }
+  card.hidden = false;
+  card.append(
+    h('div', { class: 'card-head' }, h('h2', { text: 'Data gaps' })),
+    h('ul', { class: 'steps' }, ...gaps.map((gap) => h('li', { text: gap })))
+  );
+}
+
+// ---------------------------------------------------------------- roadmap
+
+function renderRoadmap(state) {
+  const head = $('roadmap-head');
+  const list = $('roadmap');
+  clear(head);
+  clear(list);
+  const roadmap = state.roadmap;
+  if (!roadmap) {
+    head.append(h('p', { class: 'empty', text: 'No roadmap data.' }));
+    return;
+  }
+  head.append(
+    h('div', { class: 'card-head' },
+      h('h2', { text: 'Build roadmap' }),
+      h('span', { class: 'hint', text: `${roadmap.total} batches · NOVA-ACADEMY-CONTEXT.md` })
+    ),
+    h('p', { class: 'small muted', style: 'margin:0 0 10px', text: 'This is the build plan of the Command Center and platform shell, not the academy launch.' }),
+    h('p', { class: 'small muted', style: 'margin:0 0 10px', text: roadmap.method })
+  );
+
+  for (const phase of roadmap.phases) {
+    const section = h('section', { class: 'card phase' },
+      h('div', { class: 'phase-head' },
+        h('span', { class: 'phase-id', text: phase.id }),
+        h('span', { class: 'tiny muted', text: `${phase.counts.delivered}/${phase.total} delivered · ${phase.pct}%` })
+      )
+    );
+    if (phase.note) section.append(h('p', { class: 'phase-note', text: phase.note }));
+    section.append(h('div', { class: 'bar' }, h('div', { class: 'bar-fill', style: `width:${phase.pct}%` })));
+
+    for (const batch of phase.batches) {
+      const row = h('div', { class: 'batch' },
+        h('div', null,
+          h('div', { class: 'batch-id', text: batch.id + (batch.milestones.length ? ` · ${batch.milestones.join(' ')}` : '') }),
+          h('div', { class: 'batch-title', text: batch.title || 'Named in the context document' })
+        ),
+        h('span', { class: `status status-${batch.status}`, text: batch.status.replace('_', ' ') })
+      );
+      const evidence = h('div', { class: 'batch-evidence' });
+      for (const issue of batch.evidence.issues) {
+        evidence.append(h('a', { href: issue.url, target: '_blank', rel: 'noreferrer', text: `issue #${issue.number} · ${issue.state}` }));
+      }
+      for (const pull of batch.evidence.pulls) {
+        evidence.append(h('a', { href: pull.url, target: '_blank', rel: 'noreferrer', text: `PR #${pull.number} · ${pull.state}${pull.draft ? ' (draft)' : ''}` }));
+      }
+      if (!batch.evidence.issues.length && !batch.evidence.pulls.length) {
+        evidence.append(h('span', { class: 'ms', text: 'context only' }));
+      }
+      if (batch.updated_at) evidence.append(h('span', { class: 'ms', text: `updated ${shortDate(batch.updated_at)}` }));
+      row.append(evidence);
+      section.append(row);
+    }
+    list.append(section);
+  }
+}
+
+// ---------------------------------------------------------------- activity
+
+function jobsCard(state) {
+  const card = $('jobs');
+  clear(card);
+  const jobs = state.jobs || { jobs: [], source: 'none' };
+  card.append(
+    h('div', { class: 'card-head' },
+      h('h2', { text: 'Agent jobs' }),
+      h('span', { class: 'hint', text: jobs.updated_at ? fmtRel(jobs.updated_at) : (jobs.source || 'no feed') })
+    )
+  );
+  if (!jobs.jobs.length) {
+    card.append(h('div', { class: 'empty', text: jobs.error || 'No jobs reported yet. Any runner can post to the status repo (see README).' }));
+    return;
+  }
+  for (const job of jobs.jobs.slice(0, 12)) {
+    const tone = job.status === 'running' ? 'live' : job.status === 'done' ? 'ok' : job.status === 'failed' ? 'bad' : 'warn';
+    const box = h('div', { class: 'job' },
+      h('div', { class: 'job-top' },
+        h('span', { class: `dot dot-${tone}` }),
+        h('span', { class: 'job-title', text: job.title }),
+        h('span', { class: `status ${job.status === 'running' ? 'status-in_flight' : job.status === 'done' ? 'status-delivered' : 'status-planned'}`, text: job.status })
+      ),
+      h('div', { class: 'job-meta' },
+        h('span', { text: job.agent }),
+        h('span', { text: `updated ${fmtRel(job.updated_at)}` }),
+        job.url ? h('a', { href: job.url, target: '_blank', rel: 'noreferrer', text: 'open' }) : null
+      )
+    );
+    if (job.last_line) {
+      box.append(h('div', { class: 'kv-label', style: 'margin-top:8px', text: 'Current step' }));
+      box.append(h('div', { class: 'job-line', text: job.last_line }));
+    }
+    if (job.lines && job.lines.length > 1) {
+      box.append(h('ul', { class: 'job-log' },
+        ...job.lines.slice(-4).map((line) => h('li', null,
+          h('span', { text: line.ts ? new Date(line.ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '' }),
+          line.text || line.line || ''
+        ))
+      ));
+    }
+    card.append(box);
+  }
+}
+
+function eventsCard(state) {
+  const card = $('events');
+  clear(card);
+  const events = [];
+  if (Array.isArray(state.recent) && state.recent.length) {
+    for (const item of state.recent) {
+      const isPull = item.head_ref !== undefined;
+      events.push({
+        at: item.updated_at || item.created_at,
+        text: `${isPull ? 'PR' : 'Issue'} #${item.number} ${item.state}${item.draft ? ' (draft)' : ''}: ${item.title}`,
+        url: item.html_url
+      });
+    }
+  }
+  for (const pr of (Array.isArray(state.recent) && state.recent.length ? [] : (state.pulls && state.pulls.items) || [])) {
+    events.push({ at: pr.updated_at, text: `PR #${pr.number} ${pr.state}${pr.draft ? ' (draft)' : ''}: ${pr.title}`, url: pr.html_url });
+  }
+  for (const issue of (Array.isArray(state.recent) && state.recent.length ? [] : (state.issues && state.issues.items) || [])) {
+    events.push({ at: issue.updated_at, text: `Issue #${issue.number} ${issue.state}: ${issue.title}`, url: issue.html_url });
+  }
+  for (const run of (state.ci && state.ci.runs) || []) {
+    events.push({ at: run.updated_at, text: `CI ${run.name} ${run.conclusion || run.status} on ${run.branch}`, url: run.url });
+  }
+  if (state.last_commit) {
+    events.push({ at: state.last_commit.date, text: `Commit ${state.last_commit.short}: ${state.last_commit.message}`, url: state.last_commit.url });
+  }
+  events.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+
+  card.append(h('div', { class: 'card-head' }, h('h2', { text: 'Repository activity' })));
+  if (!events.length) {
+    card.append(h('div', { class: 'empty', text: 'Nothing recent.' }));
+    return;
+  }
+  for (const event of events.slice(0, 14)) {
+    card.append(h('div', { class: 'event' },
+      h('span', { class: 'event-time', text: fmtRel(event.at) }),
+      h('div', { class: 'event-text' },
+        event.url ? h('a', { href: event.url, target: '_blank', rel: 'noreferrer', text: event.text }) : event.text
+      )
+    ));
+  }
+}
+
+// ---------------------------------------------------------------- actions
+
+let currentKind = 'issue';
+
+function actionsIntro(state) {
+  const card = $('actions-intro');
+  clear(card);
+  const writable = (state.meta && state.meta.mode === 'direct') || (state.meta && state.meta.mode === 'server');
+  card.append(
+    h('div', { class: 'card-head' }, h('h2', { text: 'Quick actions' })),
+    h('p', { class: 'small muted', style: 'margin:0', text: 'Every action opens a preview with the exact request before anything is sent. Approving sends it to GitHub once; the approval is single use and expires after 10 minutes.' }),
+    writable ? null : h('p', { class: 'small', style: 'margin:8px 0 0;color:var(--warn)', text: 'This view has no write path. Open the page with a token that has write permission to use quick actions.' })
+  );
+}
+
+function actionForm(state) {
+  const form = $('action-form');
+  clear(form);
+  const pulls = (state.pulls && state.pulls.items) || [];
+  const options = pulls.map((pr) => h('option', { value: String(pr.number), text: `#${pr.number} ${pr.title.slice(0, 46)}` }));
+
+  const kindField = h('div', { class: 'field' },
+    h('label', { text: 'Action' }),
+    h('div', { class: 'seg' },
+      ...[['issue', 'Open issue'], ['comment', 'Comment on PR'], ['review', 'Review PR']].map(([value, label]) =>
+        h('button', {
+          type: 'button',
+          class: currentKind === value ? 'is-on' : '',
+          text: label,
+          onclick: () => { currentKind = value; actionForm(store.state || {}); }
+        })
+      )
+    )
+  );
+  form.append(kindField);
+
+  const numberField = h('div', { class: 'field' },
+    h('label', { text: 'Pull request' }),
+    pulls.length
+      ? h('select', { id: 'f-number' }, ...options)
+      : h('input', { id: 'f-number', type: 'number', placeholder: 'PR number', min: '1', inputmode: 'numeric' })
+  );
+
+  if (currentKind === 'issue') {
+    form.append(
+      h('div', { class: 'field' }, h('label', { text: 'Title' }), h('input', { id: 'f-title', type: 'text', placeholder: 'P3-B03: ...', required: 'required' })),
+      h('div', { class: 'field' }, h('label', { text: 'Body' }), h('textarea', { id: 'f-body', placeholder: 'What needs to happen, acceptance check, links.' })),
+      h('div', { class: 'field' }, h('label', { text: 'Labels (comma separated, optional)' }), h('input', { id: 'f-labels', type: 'text', placeholder: 'p3, backend' }))
+    );
+  } else if (currentKind === 'comment') {
+    form.append(
+      numberField,
+      h('div', { class: 'field' }, h('label', { text: 'Comment' }), h('textarea', { id: 'f-body', placeholder: 'Your comment on the pull request.' }))
+    );
+  } else {
+    form.append(
+      numberField,
+      h('div', { class: 'field' },
+        h('label', { text: 'Verdict' }),
+        h('select', { id: 'f-verdict' },
+          h('option', { value: 'COMMENT', text: 'Comment only' }),
+          h('option', { value: 'APPROVE', text: 'Approve' }),
+          h('option', { value: 'REQUEST_CHANGES', text: 'Request changes' })
+        )
+      ),
+      h('div', { class: 'field' }, h('label', { text: 'Review note' }), h('textarea', { id: 'f-body', placeholder: 'What you checked and what you found.' }))
+    );
+  }
+
+  form.append(h('button', { class: 'btn btn-primary', type: 'submit', text: 'Preview request' }));
+  form.onsubmit = (event) => { event.preventDefault(); onPreview(state); };
+}
+
+async function onPreview(state) {
+  const value = (id) => { const node = $(id); return node ? node.value : ''; };
+  const form = {
+    title: value('f-title'),
+    body: value('f-body'),
+    labels: value('f-labels'),
+    number: value('f-number'),
+    verdict: value('f-verdict') || 'COMMENT'
+  };
+  if (currentKind === 'issue' && !form.title.trim()) { toast('A title is required'); return; }
+  if (currentKind !== 'issue' && !form.number) { toast('Pick a pull request'); return; }
+
+  let preview;
+  try {
+    preview = await previewAction(currentKind, form);
+  } catch (error) {
+    toast(error.message);
+    return;
+  }
+
+  const content = h('div', null,
+    h('div', { class: 'kvline' }, h('span', { text: 'Repository' }), h('span', { class: 'mono', text: preview.repo })),
+    h('div', { class: 'kvline' }, h('span', { text: 'Request' }), h('span', { class: 'mono', text: `${preview.method} ${preview.path}` })),
+    h('div', { class: 'kvline' }, h('span', { text: 'Approval' }), h('span', { class: 'mono', text: preview.approvalId })),
+    h('div', { style: 'margin-top:10px' }, h('div', { class: 'kv-label', text: 'Body sent to GitHub' })),
+    h('pre', { class: 'payload', text: JSON.stringify(preview.body, null, 2) }),
+    h('p', { class: 'tiny muted', style: 'margin:8px 0 0', text: 'Nothing has been sent yet. Approving sends exactly this body once.' })
+  );
+
+  openSheet({
+    title: 'Review before sending',
+    content,
+    actions: [
+      { label: 'Cancel', onClick: closeSheet },
+      {
+        label: 'Approve & send',
+        className: 'btn-primary',
+        onClick: async (event) => {
+          event.target.disabled = true;
+          event.target.textContent = 'Sending…';
+          try {
+            const result = await executeAction(preview, getToken());
+            closeSheet();
+            toast(result && result.url ? `Sent · ${result.url}` : 'Sent to GitHub');
+            if (result && result.url) window.open(result.url, '_blank', 'noreferrer');
+            refresh({ silent: true });
+          } catch (error) {
+            event.target.disabled = false;
+            event.target.textContent = 'Approve & send';
+            toast(error.message);
+          }
+        }
+      }
+    ]
+  });
+}
+
+// ---------------------------------------------------------------- token modal
+
+function openTokenModal() {
+  const content = $('token-content');
+  clear(content);
+  const token = getToken();
+
+  const input = h('input', { id: 'token-input', type: 'password', placeholder: 'github_pat_...', value: token, autocomplete: 'off', spellcheck: 'false' });
+  const jobsInput = h('input', { id: 'jobs-input', type: 'text', value: getJobsRepo(), placeholder: DEFAULT_JOBS_REPO, spellcheck: 'false' });
+
+  content.append(
+    h('p', { class: 'small muted', style: 'margin:0 0 12px', text: 'The token stays in this browser and is sent only to api.github.com. Nothing is stored on a server.' }),
+    h('div', { class: 'field' }, h('label', { text: 'Fine-grained token' }), input),
+    h('div', { class: 'field' }, h('label', { text: 'Agent status repo (private)' }), jobsInput),
+    h('h3', { class: 'kv-label', style: 'margin-top:4px', text: 'Create the token' }),
+    h('ol', { class: 'steps' },
+      h('li', null, 'Open ', h('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noreferrer', text: 'github.com/settings/personal-access-tokens/new' }), '.'),
+      h('li', null, 'Resource owner: ', h('span', { class: 'code-inline', text: 'AliMagdy227' }), '.'),
+      h('li', null, 'Repository access: Only select repositories, then pick ', h('span', { class: 'code-inline', text: 'academy-command-center' }), ' and your private status repo.'),
+      h('li', null, 'Permissions: ', h('span', { class: 'code-inline', text: 'Metadata' }), ' Read (always on), ', h('span', { class: 'code-inline', text: 'Contents' }), ' Read, ', h('span', { class: 'code-inline', text: 'Issues' }), ' Read, ', h('span', { class: 'code-inline', text: 'Pull requests' }), ' Read, ', h('span', { class: 'code-inline', text: 'Actions' }), ' Read.'),
+      h('li', null, 'To use the three quick actions, set ', h('span', { class: 'code-inline', text: 'Issues' }), ' and ', h('span', { class: 'code-inline', text: 'Pull requests' }), ' to Read and write. Without that the view still works and sends nothing.'),
+      h('li', null, 'Expiration: 90 days is fine. Generate, copy, paste above, save.'),
+      h('li', null, 'On your phone: repeat the paste once per browser. The token is not shared between devices.')
+    ),
+    h('div', { class: 'btn-row', style: 'margin-top:14px' },
+      h('button', {
+        class: 'btn btn-primary', type: 'button', text: 'Save and load',
+        onclick: () => {
+          setToken($('token-input').value.trim());
+          setJobsRepo($('jobs-input').value.trim());
+          $('token-modal').hidden = true;
+          $('token-modal').setAttribute('aria-hidden', 'true');
+          start();
+          toast('Saved. Loading live data.');
+        }
+      }),
+      h('button', {
+        class: 'btn', type: 'button', text: 'Clear token',
+        onclick: () => {
+          setToken('');
+          $('token-input').value = '';
+          start();
+          toast('Token cleared');
+        }
+      })
+    )
+  );
+
+  $('token-modal').hidden = false;
+  $('token-modal').setAttribute('aria-hidden', 'false');
+}
+
+// ---------------------------------------------------------------- render
+
+function render(snap) {
+  renderHeader(snap);
+  renderBanner(snap);
+  if (!snap.state) {
+    for (const card of document.querySelectorAll('.tab-panel .card')) card.hidden = true;
+    $('foot-note').textContent = 'Not connected. Nothing is read until a token is added.';
+    return;
+  }
+  const state = snap.state;
+  for (const card of document.querySelectorAll('.tab-panel .card')) card.hidden = false;
+  academyCard(state);
+  heroCard(state);
+  healthCard(state);
+  queueCard(state);
+  gapsCard(state);
+  renderRoadmap(state);
+  jobsCard(state);
+  eventsCard(state);
+  actionsIntro(state);
+  if (!$('action-form').dataset.built || currentKind !== $('action-form').dataset.built) {
+    $('action-form').dataset.built = currentKind;
+    actionForm(state);
+  }
+  $('foot-note').textContent = state.meta && state.meta.mode === 'direct'
+    ? `Reading ${CONFIG.repo.owner}/${CONFIG.repo.name} every ${Math.round(CONFIG.pollMs / 1000)}s while this tab is visible.`
+    : 'Snapshot build. Add a token to read live.';
+}
+
+// ---------------------------------------------------------------- boot
+
+$('refresh').addEventListener('click', async () => {
+  const button = $('refresh');
+  button.classList.add('is-busy');
+  await refresh();
+  setTimeout(() => button.classList.remove('is-busy'), 400);
+  toast('Refreshed');
+});
+$('settings').addEventListener('click', openTokenModal);
+$('token-close').addEventListener('click', () => {
+  $('token-modal').hidden = true;
+  $('token-modal').setAttribute('aria-hidden', 'true');
+});
+
+store.subscribe(render);
+showTab(location.hash.replace('#', '') || 'overview');
+start();
+
+// The token sheet opens from the header, the banner, or a 401. It never blocks the
+// page on load, so a snapshot or a signed-out visitor still sees the dashboard.
+
+setInterval(() => { if (store.state) renderHeader(store.snapshot()); }, 15000);
+
+</script>
+</body>
+</html>
