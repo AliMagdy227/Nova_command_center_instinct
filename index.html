@@ -2340,9 +2340,12 @@ function render(snap) {
     $('action-form').dataset.built = currentKind;
     actionForm(state);
   }
-  $('foot-note').textContent = state.meta && state.meta.mode === 'direct'
-    ? `Reading ${CONFIG.repo.owner}/${CONFIG.repo.name} every ${Math.round(CONFIG.pollMs / 1000)}s while this tab is visible.`
-    : 'Snapshot build. Add a token to read live.';
+  const noRead = repoUnreadable(state);
+  $('foot-note').textContent = noRead
+    ? `Retrying ${noRead.repo} every ${Math.round(CONFIG.pollMs / 1000)}s while this tab is visible. It answers ${noRead.message} with this token.`
+    : state.meta && state.meta.mode === 'direct'
+      ? `Reading ${CONFIG.repo.owner}/${CONFIG.repo.name} every ${Math.round(CONFIG.pollMs / 1000)}s while this tab is visible.`
+      : 'Snapshot build. Add a token to read live.';
 }
 
 // ---------------------------------------------------------------- boot
