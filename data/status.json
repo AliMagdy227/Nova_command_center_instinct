@@ -1,20 +1,20 @@
 {
   "phase": "Runtime: backup and restore guards",
-  "state": "waiting-on-review",
-  "updated_at": "2026-12-06T00:35:28+02:00",
-  "commit": "6eedd00",
+  "state": "changes-requested",
+  "updated_at": "2026-12-06T00:40:39+02:00",
+  "commit": "c96533d",
   "branch": "fix/backup-restore-guards",
   "workers": [
     {
       "name": "Amira",
       "role": "builds and pushes",
-      "now": "Round two of the backup and restore guards is pushed; both CI jobs are green."
+      "now": "Nothing new pushed since 8807a25; waiting to start on the requested changes."
     },
     {
       "name": "Codex",
       "role": "reviews each commit",
-      "now": "Reviewing the newest commit on the branch."
+      "now": "Requested changes on three commits; the verdicts are in the review log."
     }
   ],
-  "blocker": null
+  "blocker": "Codex asked for changes on the hook installer and on the backup guards."
 }
