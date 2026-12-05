@@ -1125,6 +1125,23 @@ async function loadDirect(token) {
     status: results[0].status === 'rejected' ? (results[0].reason.status || null) : null,
     message: results[0].status === 'rejected' ? String(results[0].reason.message || 'unavailable') : 'unavailable'
   };
+  // Reads that failed are recorded by name so the UI can say "not readable" instead of zero.
+  const fail = (i) => (results[i].status === 'rejected'
+    ? { status: results[i].reason.status || null, message: String(results[i].reason.message || 'unavailable') }
+    : null);
+  const readLimits = {
+    repo: fail(0),
+    commits: fail(1),
+    branches: fail(2),
+    ci: fail(3),
+    issues_open: fail(4),
+    pulls_open: fail(5),
+    issues_history: fail(6),
+    pulls_history: fail(7),
+    context: results[8].status === 'rejected'
+      ? { status: results[8].reason.status || null, message: String(results[8].reason.message || 'unavailable') }
+      : null
+  };
   if (!repoRaw && results[0].status === 'rejected' && results[0].reason.status === 401) {
     throw new HttpError(401, 'Token rejected by GitHub. Check it has not expired and can read this repository.', '');
   }
@@ -1171,7 +1188,8 @@ async function loadDirect(token) {
       repo: `${owner}/${name}`,
       generated_at: new Date().toISOString(),
       context_loaded: !!contextMd,
-      repo_unreadable: repoUnreadable
+      repo_unreadable: repoUnreadable,
+      read_limits: readLimits
     },
     repo: normalizeRepo(repoRaw),
     last_commit: normalizeCommit(commitRaw && commitRaw[0]),
@@ -1551,6 +1569,11 @@ function renderHeader(snap) {
 
 // ---------------------------------------------------------------- banner
 
+function limitOf(state, key) {
+  const limits = (state && state.meta && state.meta.read_limits) || {};
+  return limits[key] || null;
+}
+
 function repoUnreadable(state) {
   return (state && state.meta && state.meta.repo_unreadable) || null;
 }
@@ -1704,6 +1727,18 @@ function academyCard(state) {
   );
 }
 
+function heroLimits(state) {
+  const names = [
+    ['issues_history', 'issue history'],
+    ['pulls_history', 'pull request history'],
+    ['context', 'NOVA-ACADEMY-CONTEXT.md']
+  ].filter(([key]) => limitOf(state, key)).map(([, label]) => label);
+  if (!names.length) return null;
+  const first = limitOf(state, 'issues_history') || limitOf(state, 'pulls_history') || limitOf(state, 'context');
+  return h('p', { class: 'empty', style: 'margin-top:9px' },
+    `Partial number: ${names.join(' and ')} could not be read (${first.message}). Batches whose evidence lives in what is missing count as planned, so this is a floor, not the progress.`);
+}
+
 function heroCard(state) {
   const roadmap = state.roadmap;
   const card = $('hero');
@@ -1745,6 +1780,7 @@ function heroCard(state) {
     h('div', { class: 'small muted' },
       `${t.delivered ?? 0} of ${total} build batches known from the repo are delivered.`
     ),
+    heroLimits(state),
     h('details', { class: 'method', style: 'margin-top:10px' },
       h('summary', { text: 'How this number is computed' }),
       h('p', { style: 'margin:8px 0 0', text: roadmap.method })
@@ -1770,8 +1806,11 @@ function healthCard(state) {
   const ci = state.ci || { status: 'unknown', runs: [] };
   const commit = state.last_commit;
 
-  const ciClass = ci.status === 'passing' ? 'chip-ok' : ci.status === 'failing' ? 'chip-bad' : ci.status === 'running' ? 'chip-warn' : 'chip-muted';
-  const ciText = ci.status === 'unknown' ? 'no data' : ci.status;
+  const ciLimit = limitOf(state, 'ci');
+  const issuesLimit = limitOf(state, 'issues_open');
+  const pullsLimit = limitOf(state, 'pulls_open');
+  const ciClass = ciLimit ? 'chip-bad' : ci.status === 'passing' ? 'chip-ok' : ci.status === 'failing' ? 'chip-bad' : ci.status === 'running' ? 'chip-warn' : 'chip-muted';
+  const ciText = ciLimit ? 'no access' : ci.status === 'unknown' ? 'no data' : ci.status;
 
   card.append(
     h('div', { class: 'card-head' },
@@ -1796,11 +1835,11 @@ function healthCard(state) {
       ),
       h('div', { class: 'kv-item' },
         h('div', { class: 'kv-label', text: 'Open issues' }),
-        h('div', { class: 'kv-value mono', text: state.issues ? String(state.issues.open) : 'unknown' })
+        h('div', { class: 'kv-value mono', text: issuesLimit ? 'not readable' : state.issues ? String(state.issues.open) : 'unknown' })
       ),
       h('div', { class: 'kv-item' },
         h('div', { class: 'kv-label', text: 'Open PRs' }),
-        h('div', { class: 'kv-value mono', text: state.pulls ? String(state.pulls.open) : 'unknown' })
+        h('div', { class: 'kv-value mono', text: pullsLimit ? 'not readable' : state.pulls ? String(state.pulls.open) : 'unknown' })
       ),
       h('div', { class: 'kv-item' },
         h('div', { class: 'kv-label', text: 'Last push' }),
