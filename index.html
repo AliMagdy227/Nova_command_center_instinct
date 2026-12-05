@@ -563,8 +563,8 @@ input:focus, textarea:focus, select:focus { outline: 2px solid rgba(88,166,255,0
 const CONFIG = {
   repo: { owner: 'AliMagdy227', name: 'academy-command-center' },
   contextPath: 'NOVA-ACADEMY-CONTEXT.md',
-  dataUrl: './data/live.json',
-  jobsUrl: './data/jobs.json',
+  dataUrl: '',
+  jobsUrl: '',
   apiBase: '',
   pollMs: 60000,
   mode: 'auto',
@@ -1176,6 +1176,7 @@ async function loadDirect(token) {
 }
 
 async function loadStatic() {
+  if (!CONFIG.dataUrl) throw Object.assign(new Error('No bundled data'), { code: 'no-data' });
   const [dataRes, jobsRes] = await Promise.all([
     fetch(CONFIG.dataUrl, { cache: 'no-store' }),
     fetch(CONFIG.jobsUrl, { cache: 'no-store' }).catch(() => null)
@@ -1250,7 +1251,7 @@ async function refresh({ silent = false } = {}) {
     store.error = error.message || String(error);
     if (error.status === 401) store.status = 'unauthorized';
     // A page with no bundled data and no token is the normal first run, not a failure.
-    if (mode === 'static' && /No built data|404/.test(store.error)) store.status = 'needs-token';
+    if (mode === 'static' && (error.code === 'no-data' || /No built data|404/.test(store.error))) store.status = 'needs-token';
   }
   store.emit();
 }
