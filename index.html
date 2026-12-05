@@ -1518,17 +1518,10 @@ function renderHeader(snap) {
     chip.textContent = 'connecting';
     return;
   }
-  const blockedRepo = repoUnreadable(snap.state);
-  if (blockedRepo) {
-    node.hidden = false;
-    node.classList.add('is-bad');
-    node.append(
-      h('strong', { text: `This token cannot read ${blockedRepo.repo}. ` }),
-      h('span', { text: `GitHub answered ${blockedRepo.message}. Repo health, build progress and open work are missing below, not zero. The plan panels still come from the bundled context document.` }),
-      h('div', { style: 'margin-top:8px' }, h('button', {
-        class: 'btn', type: 'button', text: 'Update token', onclick: openTokenModal
-      }))
-    );
+  const noRepoAccess = repoUnreadable(snap.state);
+  if (noRepoAccess) {
+    chip.classList.add('chip-bad');
+    chip.textContent = 'no repo access';
     return;
   }
   if (snap.status === 'needs-token') {
