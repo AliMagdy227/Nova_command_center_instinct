@@ -575,6 +575,8 @@ const CONFIG = {
   statusUrl: './data/status.json',
   apiBase: '',
   pollMs: 60000,
+  // The status file is tiny and hand-edited, so the review loop card re-reads it often.
+  statusPollMs: 10000,
   mode: 'auto',
   staleAfterMinutes: 15
 };
@@ -2668,7 +2670,7 @@ $('token-close').addEventListener('click', () => {
 store.subscribe(render);
 showTab(location.hash.replace('#', '') || 'overview');
 loadLoop();
-setInterval(loadLoop, Math.max(60000, CONFIG.pollMs || 60000));
+setInterval(loadLoop, Math.max(5000, CONFIG.statusPollMs || 10000));
 start();
 
 // The token sheet opens from the header, the banner, or a 401. It never blocks the
