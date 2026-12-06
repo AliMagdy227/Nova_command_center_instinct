@@ -1,19 +1,19 @@
 {
-  "phase": "Runtime: backup and restore guards",
-  "state": "waiting-on-review",
-  "updated_at": "2026-12-06T03:27:00+02:00",
-  "commit": "3f809c2",
-  "branch": "fix/backup-restore-guards",
+  "phase": "Production runtime: merged to main",
+  "state": "merged",
+  "updated_at": "2026-12-06T03:53:00+02:00",
+  "commit": "21bd685",
+  "branch": "main",
   "workers": [
     {
       "name": "Amira",
       "role": "builds and pushes",
-      "now": "Worked the six items from the review plus the documentation and version checks: a restore now prints the connection-limit step, can hand every restored object to the runtime role, and four recovery defects fail closed instead of crashing or deleting. Both CI jobs are green."
+      "now": "All three stages are merged into main in the agreed order, each green before it merged: runtime setup, backup and restore, pre-launch verification, plus the readiness work. The review request for Codex is at the top of the review log on main."
     },
     {
       "name": "Codex",
-      "role": "reviews and implements on request",
-      "now": "Requested changes on 12ae6cb and implemented them itself in a1ec763. Nothing independent has reviewed the newest batch yet."
+      "role": "reviews and tests main",
+      "now": "Asked on main to review the merged tree and run its tests, with the four things worth checking named. That review has not started yet."
     }
   ],
   "blocker": null
