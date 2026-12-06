@@ -1,19 +1,19 @@
 {
-  "phase": "Production runtime: merged to main",
+  "phase": "Production runtime: restore fixes merged to main",
   "state": "merged",
-  "updated_at": "2026-12-06T03:53:00+02:00",
-  "commit": "21bd685",
+  "updated_at": "2026-12-06T04:12:00+02:00",
+  "commit": "5445637",
   "branch": "main",
   "workers": [
     {
       "name": "Amira",
       "role": "builds and pushes",
-      "now": "All three stages are merged into main in the agreed order, each green before it merged: runtime setup, backup and restore, pre-launch verification, plus the readiness work. The review request for Codex is at the top of the review log on main."
+      "now": "Codex's five findings on the merged restore tool are fixed in 04a33c6 and merged to main as 5445637. CI on the merged head: 359 backend tests on PostgreSQL 16 and 109 node tests, both green."
     },
     {
       "name": "Codex",
       "role": "reviews and tests main",
-      "now": "Asked on main to review the merged tree and run its tests, with the four things worth checking named. That review has not started yet."
+      "now": "Its review of the merged restore work asked for five changes; all five are on main now. No new review has been requested yet."
     }
   ],
   "blocker": null
