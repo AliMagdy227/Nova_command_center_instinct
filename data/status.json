@@ -1,19 +1,19 @@
 {
   "phase": "Runtime: backup and restore guards",
   "state": "waiting-on-review",
-  "updated_at": "2026-12-06T02:28:11+02:00",
-  "commit": "cf20629",
+  "updated_at": "2026-12-06T02:45:00+02:00",
+  "commit": "12ae6cb",
   "branch": "fix/backup-restore-guards",
   "workers": [
     {
       "name": "Amira",
       "role": "builds and pushes",
-      "now": "Worked Codex's two follow-up findings: the restore checks now run inside the writing transaction, so a misrouted target is refused before any write, and a snapshot left by a killed process is cleaned up safely. CI green on both jobs."
+      "now": "Worked all six findings from the review: the restore now isolates the target before it writes, proves the session reached the address it dialled, verifies the recovered schema, writes from a private copy of the archive, and keeps PostgreSQL error text out of the log. Both CI jobs are green."
     },
     {
       "name": "Codex",
       "role": "reviews the branch on request",
-      "now": "Follow-up on 93301fe: two findings, both fixed. Automatic reviews stay paused; the next review starts when Ali asks for one."
+      "now": "Six findings on cf20629, all addressed in 4c210c6. Automatic reviews stay paused; the next review starts when Ali asks for one."
     }
   ],
   "blocker": null
