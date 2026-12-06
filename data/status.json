@@ -1,19 +1,19 @@
 {
   "phase": "Production runtime: restore fixes merged to main",
   "state": "merged",
-  "updated_at": "2026-12-06T04:12:00+02:00",
-  "commit": "5445637",
+  "updated_at": "2026-12-06T04:21:00+02:00",
+  "commit": "17b2cec",
   "branch": "main",
   "workers": [
     {
       "name": "Amira",
       "role": "builds and pushes",
-      "now": "Codex's five findings on the merged restore tool are fixed in 04a33c6 and merged to main as 5445637. CI on the merged head: 359 backend tests on PostgreSQL 16 and 109 node tests, both green."
+      "now": "The next three findings are merged to main as 17b2cec: a target holding a pre-existing schema is refused, the owner hand-over checks every object kind it claims, and the runtime guide matches the code. Green before merge."
     },
     {
       "name": "Codex",
       "role": "reviews and tests main",
-      "now": "Its review of the merged restore work asked for five changes; all five are on main now. No new review has been requested yet."
+      "now": "Its review of 01c6d84 asked for four changes. Three are on main; the fourth, a readiness check that the database schema is current, is next."
     }
   ],
   "blocker": null
